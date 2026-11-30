@@ -27,6 +27,8 @@ const state = {
        dom: Dominance — null = off, else the dominant column (the crown) from which the search is evaluated */
     flow: { cols: ['threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, pending: [], hideNR: true, hideNRFlash: false, libOpen: false, dom: null },
     issues: { cats: new Set(), q: '', by: 'type' },
+    /* Linker helper (in development): object type, text filter and details stack (objects) of each column, L = left, R = right */
+    linker: { types: { L: 'risk', R: 'rmi' }, q: { L: '', R: '' }, open: { L: [], R: [] }, linkMsg: false },
   },
 };
 
@@ -44,16 +46,22 @@ function objLabel(o) { return o.type === 'component' ? o.name : o.id; }
 /** Text of a mitigation item; an RMI ID that is not in the master list has none. */
 function rmiText(m) { return m.text || (m.base ? '(no text in “Mitigation item”)' : 'Unknown RMI ID — not in “' + ((M && M.sheetNames.rmi) || 'Risk mitigations individual') + '”'); }
 /** One mitigation item in a list: RMI ID + text, opens the item. */
-function itemButton(m) { return h('button.item-text', { type: 'button', tip: m.id + ' — open this mitigation item', onclick: () => openObj(m) }, h('span.item-id', m.id), rmiText(m)); }
+function itemButton(m) { const open = opener(); return h('button.item-text', { type: 'button', tip: m.id + ' — open this mitigation item', onclick: () => open(m) }, h('span.item-id', m.id), rmiText(m)); }
+/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker helper
+   renders its two detail windows with its own opener (withOpener), so links inside a window stay in that window.
+   chip / itemButton / riskRow take the opener when they are created. */
+let objOpener = null;
+function opener() { return objOpener || openObj; }
+function withOpener(fn, render) { const prev = objOpener; objOpener = fn; try { return render(); } finally { objOpener = prev; } }
 
 /* ---- small visual atoms --------------------------------------------------------- */
 function chip(o, opts) {
   opts = opts || {};
   if (o.type === 'text') return h('span.chip.plain', o.name);
-  const t = TYPES[o.type], title = objTitle(o);
+  const t = TYPES[o.type], title = objTitle(o), open = opener();
   return h('button.chip.t-' + o.type, {
     type: 'button', tip: opts.tip || (t.label + ' ' + objLabel(o) + (title ? '\n' + truncate(title, 240) : '')),
-    onclick: (e) => { e.stopPropagation(); openObj(o); },
+    onclick: (e) => { e.stopPropagation(); open(o); },
   }, icon(t.icon, 13), h('span.chip-id', objLabel(o)), opts.label && title ? h('span.chip-label', truncate(title, opts.max || 56)) : null, opts.extra || null);
 }
 function pill(idx, tip) {
@@ -169,16 +177,17 @@ function removedToggle(ui, n, onchange) {
 
 /* ---- rows & cards ------------------------------------------------------------------ */
 function riskRow(r, extra) {
-  return h('button.rrow' + (r.notRelevant ? '.nr' : ''), { type: 'button', onclick: (e) => { e.stopPropagation(); openObj(r); }, tip: 'Open ' + r.id },
+  const open = opener();
+  return h('button.rrow' + (r.notRelevant ? '.nr' : ''), { type: 'button', onclick: (e) => { e.stopPropagation(); open(r); }, tip: 'Open ' + r.id },
     h('span.rrow-id', r.id), h('span.rrow-text', r.description || '—'), r.notRelevant ? nrTag(r) : null, extra || null, issueBadges(r.issues), pillPair(r));
 }
 function riskList(risks, limit) {
   if (!risks.length) return h('div.muted.small', 'None');
   const sorted = nrLast(risks.slice().sort((a, b) => (b.index || 0) - (a.index || 0) || natCmp(a.id, b.id)));
-  const box = h('div.rrows');
+  const box = h('div.rrows'), op = objOpener; // “Show all” later: the rows open where this list was rendered
   const draw = (n) => {
     clear(box);
-    sorted.slice(0, n).forEach((r) => box.append(riskRow(r)));
+    withOpener(op, () => sorted.slice(0, n).forEach((r) => box.append(riskRow(r))));
     if (sorted.length > n) box.append(h('button.more', { type: 'button', onclick: () => draw(sorted.length) }, 'Show all ' + sorted.length));
   };
   draw(limit || 12);

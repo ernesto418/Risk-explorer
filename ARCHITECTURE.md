@@ -37,6 +37,7 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 | New view or change a view | §8, §9, recipe 18.4 |
 | Matrix, colors, thresholds, scale values | §7, §9 |
 | Connections view (focus, hover, clicks) | §9.8 |
+| Linker helper (two detail windows, link status, Link button) | §8, §9.12, §11 |
 | Connections search (logical search, content filters, library, Dominance) | §9.8, §9.11, §14, recipe 18.6 |
 | Baselines, logs, History | §10, §12 |
 | Export | §13 |
@@ -74,6 +75,7 @@ src/js/05q-query.js        search language of Connections: expression trees, par
 src/js/06-views-a.js       views: overview, risk matrix, risks, threats
 src/js/07-views-b.js       views: mitigations, assumptions, components, connections, issues
 src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder
+src/js/07l-linker.js       Linker helper view (in development): two columns, a details window on each side, link status
 src/js/07w-write.js        write mode: guarded disk writes, baselines, change logs, snapshot/diff
 src/js/07x-history.js      History view and per-object change history
 src/js/07y-export.js       Export to Excel (own XLSX writer)
@@ -90,7 +92,7 @@ dist/                      built single file (committed for users)
 - `node build.mjs` reads every `src/js/*.js` **in alphabetical order**, concatenates them into one
   `(() => { "use strict"; … })()` and inlines it with `styles.css` into `index.template.html`.
   Consequences: all files share one scope (top-level `const`/`function` are visible to later files); **the file name
-  decides load order** (`05-ui-core` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
+  decides load order** (`05-ui-core` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
   may only use what earlier files defined; functions may reference later files because they run after start-up.
 - Before the app, `build.mjs` inlines **`src/vendor/*.js`** (alphabetical, classic-script scope, each ends with `;`;
   `</script` is escaped) and **`src/vendor/*.css`**. Vendor scripts run first and expose their API on `globalThis`;
@@ -209,6 +211,9 @@ Change values here, never hard-code them in views. Issue codes are referenced by
   view’s **Add** button (§11) and **Export** button (§13) to the view header.
 - **Side panel** (`openObj(o)`, `renderDrawer`): stack with back button; content from `DETAIL[type]`; plus Edit
   buttons (§11) and Change history (§12). `objCard` = expandable card used by list views.
+- **Opener**: `chip`, `itemButton` and `riskRow` take `opener()` when they are created — `openObj` (side panel) by default,
+  or the function set with `withOpener(fn, render)` while `render` runs (used by the Linker helper windows; `riskList`
+  keeps it for its “Show all” rows).
 - Tooltips: any element with `data-tip` (`tip:` prop). Theme: `data-theme` on `<html>`; colours as CSS variables in
   `styles.css` (palette validated for colour-vision deficiency; status colours always with icon + label).
 
@@ -282,6 +287,20 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      rewrites `@old` in saved searches and in the focus (`qRenameRef`); a filter used by a saved search cannot be
      deleted; a saved search cannot refer to itself (checked when saving and when evaluating).
    - After reading a workbook again the focus is remapped by type and ID (`exprRemap`); missing objects are dropped.
+
+12. **linker** – **Linker helper, in development** (`07l-linker.js`, state `state.ui.linker`; D25). A notice says that it
+   is a first version, that linking does not work (the write version is in development) and that the search engine
+   (MiniLisa) is not included yet; the navigation marks it “dev”. Two columns, each with an object-type selector
+   (default: risks left, mitigation items right), a plain text filter (ID, name, title) and the list of every object of
+   that type (removed items excluded, not-relevant risks marked). A click in the left list opens the object in the
+   **left details window** (left of the lists), in the right list in the **right window** (right of the lists); both can
+   be open at once, the global side panel stays closed. Each window is a stack (back / close); links inside it
+   (chips, item buttons, risk rows) open in the same window because the window renders `detailBody` inside
+   `withOpener(fn, …)` (§8). The bar above shows the two open objects and how they are linked in the workbook
+   (`lkRelation`: risk–item by the risk’s “RMI ID” cell with its line, item–group by the group’s “RMI ID” cell,
+   risk–assumption, risk–component, risk–threat, risk–group through items; every other pair through shared risks; same
+   type = compare). **Link** has `aria-disabled` and only shows why it does not work: it calls no write function and
+   changes nothing (test F24). After reading a workbook again the open objects are remapped by type and ID.
 
 **Hide removed** (`removedToggle`, `state.ui.mit.hideRemoved`, on by default) exists only in the Mitigations items tab:
 it is the only place where removed items can appear (with its own search). Everywhere else they are absent because
@@ -420,6 +439,7 @@ Write tests use the browser’s private file system (OPFS) and shimmed pickers �
 | D22 | Content filter = one condition (contains / does not contain / is empty / is not empty) on one attribute of one object type, errors and warnings included; filters and saved searches combine through the same logic language | Owner request (2026-11), built by clicks (object → generic card → attribute). One condition per filter keeps each filter readable; combinations are expressed — and saved — as searches. |
 | D23 | Library of filters and searches kept in memory; kept between sessions only as a downloaded JSON file loaded again by the user; nothing in `localStorage` | “Stays in memory” promise and §14: filter words can contain workbook content; `file://` pages share one storage origin. Can be changed by the owner (then update §14 and test S4). |
 | D24 | Connections **Dominance**: optional point of view, off by default (off = D21 unchanged); the crown chooses the dominant column, whose objects become the only anchors; other columns show only what the shown dominant objects link, on the witness risks of the search (paths that satisfy it); assumption ↔ component only through risks (the “Affected components” of the assumptions sheet is not used); default crown = leftmost active column; a crown is applied before the search and is not part of saved searches | Owner request (2026-11): the meaning of AND depends on the point of view (`RMG01 AND RMG04` = an item in both groups with the crown on items, a risk treated by both with the crown on risks). Owner decisions: only paths that satisfy the search (not every risk of a dominant object), objects linked to no dominant object hidden also with the crown on risks, the direct assumption → component link ignored for now. |
+| D25 | **Linker helper** as its own page, marked in development: two lists side by side with a details window on the side of each list (in the page, not overlay drawers), so both details stay open next to the lists; links inside a window stay in it (`withOpener`); a Link button that does nothing but explain that writing is in development; plain text filter until the search engine (MiniLisa) is added | Owner request (2026-11): compare two objects before linking them. Writing is disabled (D20), so the button must not touch the workbook; in-page windows keep both lists usable while two details are open. |
 
 ## 17. Known limitations and open points
 
