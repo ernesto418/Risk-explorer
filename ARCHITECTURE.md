@@ -294,7 +294,10 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    (default: risks left, mitigation items right), a plain text filter (ID, name, title) and the list of every object of
    that type (removed items excluded, not-relevant risks marked). A click in the left list opens the object in the
    **left details window** (left of the lists), in the right list in the **right window** (right of the lists); both can
-   be open at once, the global side panel stays closed. Each window is a stack (back / close); links inside it
+   be open at once, the global side panel stays closed. The object open in a window is outlined in its list (`.lk-row.on`
+   = `.fnode.focus`, outline only), and every object of the other list linked to it gets `.hl`, the same rule as the
+   linked objects of a hovered object in Connections (shared CSS; linked = `lkRelation(…).linked`, the links of the
+   Connections hover: through risks, items ↔ groups by membership; not-relevant risks count, there is no filter here). Each window is a stack (back / close); links inside it
    (chips, item buttons, risk rows) open in the same window because the window renders `detailBody` inside
    `withOpener(fn, …)` (§8). The bar above shows the two open objects and how they are linked in the workbook
    (`lkRelation`: risk–item by the risk’s “RMI ID” cell with its line, item–group by the group’s “RMI ID” cell,

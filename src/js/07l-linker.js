@@ -4,7 +4,8 @@
  * left column shows its details in a window on the LEFT, one from the right
  * column in a window on the RIGHT, so two details are open at the same time
  * (links inside a window open in the same window: withOpener, 05-ui-core.js).
- * The bar between them says how the two objects are linked in the workbook.
+ * The bar between them says how the two objects are linked in the workbook; the object open in a window is
+ * outlined in its list and the objects of the other list linked to it are highlighted (as hover in Connections).
  * Linking itself is not available: it needs the write version of the app, which
  * is in development — the Link button only says so and changes nothing. The
  * search engine (MiniLisa) that will help to find objects is not included yet;
@@ -69,9 +70,9 @@ VIEWS.linker = function () {
     const st = ui.open[side];
     if (fromList) ui.open[side] = [o];
     else if (st[st.length - 1] !== o) st.push(o);
-    ui.linkMsg = false; drawDet(side); markRows(side); drawBar();
+    ui.linkMsg = false; drawDet(side); marks(); drawBar();
   };
-  const closeSide = (side) => { ui.open[side] = []; ui.linkMsg = false; drawDet(side); markRows(side); drawBar(); };
+  const closeSide = (side) => { ui.open[side] = []; ui.linkMsg = false; drawDet(side); marks(); drawBar(); };
 
   const drawDet = (side) => {
     const host = det[side], st = ui.open[side], o = lkTop(ui, side);
@@ -79,7 +80,7 @@ VIEWS.linker = function () {
     host.parentNode && host.parentNode.classList.toggle('has-det', !!o);
     if (!o) return;
     const t = TYPES[o.type];
-    const back = st.length > 1 ? h('button.icon-btn', { type: 'button', tip: 'Back', onclick: () => { st.pop(); ui.linkMsg = false; drawDet(side); markRows(side); drawBar(); } }, icon('back', 15)) : null;
+    const back = st.length > 1 ? h('button.icon-btn', { type: 'button', tip: 'Back', onclick: () => { st.pop(); ui.linkMsg = false; drawDet(side); marks(); drawBar(); } }, icon('back', 15)) : null;
     const close = h('button.icon-btn.lk-close', { type: 'button', tip: 'Close this window', onclick: () => closeSide(side) }, icon('close', 15));
     const body = withOpener((x) => open(side, x), () => { const b = detailBody(o, {}); const hs = historySection(o); if (hs) b.append(hs); return b; });
     host.append(h('section.card.lk-det.lk-det-' + LK_SIDE[side], { 'aria-label': 'Details, ' + LK_SIDE[side] + ' window', data: { side } },
@@ -104,9 +105,20 @@ VIEWS.linker = function () {
       el._lkObj = o;
       rows[side].append(el);
     }
-    markRows(side);
+    marks();
   };
-  const markRows = (side) => { const top = lkTop(ui, side); for (const el of rows[side].children) el.classList && el.classList.toggle('on', el._lkObj === top); };
+  /* the object open in a window is outlined in its own list (like a focused object in Connections); the objects of the
+     other list that are linked to it are highlighted like the linked objects of a hovered object in Connections */
+  const marks = () => {
+    for (const side of ['L', 'R']) {
+      const top = lkTop(ui, side), other = lkTop(ui, side === 'L' ? 'R' : 'L');
+      for (const el of rows[side].children) {
+        if (!el._lkObj) continue;
+        el.classList.toggle('on', el._lkObj === top);
+        el.classList.toggle('hl', !!other && lkRelation(other, el._lkObj).linked === true);
+      }
+    }
+  };
 
   const drawBar = () => {
     const a = lkTop(ui, 'L'), b = lkTop(ui, 'R');

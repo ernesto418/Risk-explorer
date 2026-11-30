@@ -107,7 +107,9 @@ A first version of a page to compare two objects before linking them. Choose the
 **right** column (by default risks and mitigation items) and filter each list by ID or text. An object opened from the
 left column shows its details in a window on the **left**, one from the right column in a window on the **right**, so
 two details are open at the same time; links inside a window (threat, items, risks…) open in the same window, with a
-back button. The bar above the columns shows both objects and how they are linked in the workbook (e.g. “R.API.1 lists
+back button. As in Connections, the object open in a window is outlined in its list, and the objects of the other list
+that are linked to it are highlighted (the same highlight as the linked objects when you hover an object in
+Connections; linked = through the risks, and items ↔ groups by the groups’ “RMI ID” cells). The bar above the columns shows both objects and how they are linked in the workbook (e.g. “R.API.1 lists
 RMI-009 in its “RMI ID” cell (line 1)” or “Not linked”).
 
 - **Linking does not work yet.** The **Link** button only explains that linking needs to write to the workbook and
