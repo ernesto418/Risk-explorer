@@ -58,7 +58,8 @@ everywhere else.
 Overview · Risk matrix (risks or threats per cell; before, after, side by side, movement) · Risks · Threats (coverage of
 the 47 elementary threats) · Mitigations (items and groups) · Assumptions · Components (exposure map) · Connections
 (linked columns with hover tracing and a search: click = AND, Ctrl+click = OR, double-click = details, logical
-search, content filters and an optional point of view, *Dominance* — see below) · History (baselines and change logs) · Errors & warnings (format errors,
+search, content filters and an optional point of view, *Dominance* — see below) · Linker helper (*in development*, see
+below) · History (baselines and change logs) · Errors & warnings (format errors,
 consistency errors, warnings, each with sheet, cell and line). Every module can be exported to a new Excel file.
 
 ## Searching in Connections
@@ -99,6 +100,23 @@ consistency errors, warnings, each with sheet, cell and line). Every module can 
   workbook). Nothing is stored in the browser: **Download library** saves them as a JSON file and **Load library…**
   reads it back — also to share them with colleagues. The Connections export states the search and what each `@name`
   means.
+
+## Linker helper (in development)
+
+A first version of a page to compare two objects before linking them. Choose the object type of the **left** and the
+**right** column (by default risks and mitigation items) and filter each list by ID or text. An object opened from the
+left column shows its details in a window on the **left**, one from the right column in a window on the **right**, so
+two details are open at the same time; links inside a window (threat, items, risks…) open in the same window, with a
+back button. As in Connections, the object open in a window is outlined in its list, and the objects of the other list
+that are linked to it are highlighted (the same highlight as the linked objects when you hover an object in
+Connections; linked = through the risks, and items ↔ groups by the groups’ “RMI ID” cells). The bar above the columns shows both objects and how they are linked in the workbook (e.g. “R.API.1 lists
+RMI-009 in its “RMI ID” cell (line 1)” or “Not linked”).
+
+- **Linking does not work yet.** The **Link** button only explains that linking needs to write to the workbook and
+  that the write version of the app is in development; nothing is changed.
+- **The search engine is not included yet.** [MiniLisa](https://github.com/ernesto418/MiniLisa) (keyword and
+  meaning-based search that runs in the browser) will help to find the objects to link; for now there is a plain text
+  filter only.
 
 ## Write mode (optional)
 

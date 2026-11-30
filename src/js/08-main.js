@@ -12,6 +12,7 @@ const NAV = [
   { key: 'assumptions', label: 'Assumptions', icon: 'assumption', count: () => M.assumptions.length },
   { key: 'components', label: 'Components', icon: 'component', count: () => M.components.length },
   { key: 'connections', label: 'Connections', icon: 'flow' },
+  { key: 'linker', label: 'Linker helper', icon: 'link', dev: true },
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'issues', label: 'Errors & warnings', icon: 'issues', count: () => M.issues.length },
 ];
@@ -70,6 +71,8 @@ async function loadFile(file, handle) {
     state.file = file; state.handle = handle || null; state.drawer = []; state.changed = false;
     state.ui.flow.focus = exprRemap(prevFocus); // the same objects (by type and ID) in the workbook just read; missing ones are dropped
     state.ui.flow.draft = null; state.ui.flow.pending = [];
+    const lk = state.ui.linker; // Linker helper: the same objects (by type and ID) in its two windows; missing ones are dropped
+    for (const side of ['L', 'R']) lk.open[side] = lk.open[side].map((o) => M.by[o.type] && M.by[o.type].get(o.key || o.id)).filter((o) => o && !o.removed);
     buildSearchIndex();
     renderApp();
     if (!M.sheetNames.risk) toast('The workbook was opened, but no risk analysis sheet was recognised. See “Errors & warnings”.', 'error');
@@ -229,7 +232,7 @@ function renderApp() {
       h('button.icon-btn', { type: 'button', tip: 'Method, scales and conventions', onclick: showMethod }, icon('info', 16)),
       themeButton()),
     h('div.layout',
-      h('nav.sidebar', { 'aria-label': 'Views' }, NAV.map((n) => h('a.nav-i', { href: '#/' + n.key, data: { view: n.key } }, icon(n.icon, 16), h('span', n.label), n.count ? h('span.count', n.count()) : null)),
+      h('nav.sidebar', { 'aria-label': 'Views' }, NAV.map((n) => h('a.nav-i', { href: '#/' + n.key, data: { view: n.key } }, icon(n.icon, 16), h('span', n.label), n.count ? h('span.count', n.count()) : null, n.dev ? h('span.nav-dev', { tip: 'In development' }, 'dev') : null)),
         h('div.sidebar-foot', icon('offline', 12), write.on ? 'Local · write mode on' : 'Local · read-only')),
       h('main', { id: 'main', tabindex: '-1' })),
     h('div', { id: 'drawer' }));

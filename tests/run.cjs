@@ -40,7 +40,7 @@ const INIT = () => {
   window.showOpenFilePicker = async () => [await (await root()).getFileHandle('workbook.xlsx')];
   window.showDirectoryPicker = async () => root();
 };
-const VIEWS = ['overview', 'matrix', 'risks', 'threats', 'mitigations', 'assumptions', 'components', 'connections', 'history', 'issues'];
+const VIEWS = ['overview', 'matrix', 'risks', 'threats', 'mitigations', 'assumptions', 'components', 'connections', 'linker', 'history', 'issues'];
 const nav = async (page, v) => { await page.evaluate((x) => { location.hash = '#/' + x; }, v); await page.waitForTimeout(150); };
 const load = async (page, url, file) => { await page.goto(url); await page.setInputFiles('#file-input', file); await page.waitForSelector('.topbar', { timeout: 8000 }); };
 
@@ -498,6 +498,52 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     const q = await page.evaluate(() => { const { M } = window.__rre.state(), Q = window.__rre.Q, rel = M.risks.filter((r) => !r.notRelevant), ev = (s, d) => Q.evalFocus(Q.qParse(s).ast, rel, d).hits.length;
       return [ev('RMI-003 AND RMI-016', 'rmi'), ev('RMI-003 AND RMI-016', 'risk') === rel.filter((r) => ['RMI-003', 'RMI-016'].every((id) => r.items.some((i) => i.rmi.id === id))).length, ev('RMI-003 OR RMI-016', 'rmi')]; });
     eq(q, [0, true, 2], 'AND of two objects of the dominant column never holds; OR = both');
+    eq(page.errors, [], 'script errors');
+  });
+  await test('F24', 'Linker helper (in development): two columns of chosen types; the left column opens details on the left, the right one on the right, both open at once; links stay in their window; Link changes nothing and says why', async () => {
+    await page.evaluate(() => { const u = window.__rre.state().state.ui.linker; u.types = { L: 'risk', R: 'rmi' }; u.q = { L: '', R: '' }; u.open = { L: [], R: [] }; u.linkMsg = false; });
+    await nav(page, 'overview'); await nav(page, 'linker'); await page.waitForTimeout(200);
+    const dev = await page.textContent('#lk-dev');
+    assert(/In development/.test(dev) && /write version of the app is in development/.test(dev) && /search engine is not included yet/i.test(dev), 'development notice: ' + dev);
+    assert((await page.textContent('.nav-i[data-view="linker"]')).includes('dev'), 'navigation marks the page as in development');
+    const P = await page.evaluate(() => { const { M } = window.__rre.state(), r = M.risks.find((x) => x.threat && x.items.length && M.risks.filter((y) => y.id === x.id).length === 1); const m = r.items[0].rmi, other = M.rmis.find((x) => !r.items.some((i) => i.rmi === x));
+      return { nR: M.risks.length, nM: M.rmis.length, nG: M.groups.length, r: r.id, m: m.id, line: r.items[0].line, other: other.id, threat: r.threat.id, g: M.groups[0].id }; });
+    eq([await page.inputValue('#lk-type-L'), await page.inputValue('#lk-type-R'), await page.locator('#lk-rows-L .lk-row').count(), await page.locator('#lk-rows-R .lk-row').count()], ['risk', 'rmi', P.nR, P.nM], 'default columns: risks left, mitigation items right, every object listed');
+    await page.click('#lk-rows-L .lk-row:has(.lk-row-id:text-is("' + P.r + '"))'); await page.waitForTimeout(200);
+    eq([await page.textContent('#lk-det-L .dr-id'), await page.locator('#lk-det-R .lk-det').count(), await page.locator('#drawer .drawer').count()], [P.r, 0, 0], 'left object: details in the left window only (no side panel)');
+    await page.mouse.move(5, 5); await page.waitForTimeout(100);
+    /* the open object is outlined only; the linked objects of the other list get exactly the hover highlight of Connections */
+    const look = await page.evaluate((rid) => {
+      const { M } = window.__rre.state(), r = M.risks.find((x) => x.id === rid), cs = (el) => { const c = getComputedStyle(el); return [c.backgroundColor, c.borderTopColor, c.boxShadow]; };
+      const like = (cls, t) => { const el = document.createElement('button'); el.className = 'fnode t-' + t + ' ' + cls; document.querySelector('.view').append(el); const v = cs(el); el.remove(); return v; };
+      const on = document.querySelector('#lk-rows-L .lk-row.on'), plain = document.querySelector('#lk-rows-L .lk-row:not(.on):not(.hl):not(.nr)'), hl = document.querySelector('#lk-rows-R .lk-row.hl');
+      return { on: [...document.querySelectorAll('#lk-rows-L .lk-row.on .lk-row-id')].map((e) => e.textContent), onBg: cs(on)[0] === cs(plain)[0], onLook: cs(on)[2] === like('focus', 'risk')[2],
+        hl: [...document.querySelectorAll('#lk-rows-R .lk-row.hl .lk-row-id')].map((e) => e.textContent).sort(), exp: [...new Set(r.items.map((i) => i.rmi.id))].sort(), hlLook: JSON.stringify(cs(hl)) === JSON.stringify(like('hl', 'rmi')), hlFilled: cs(hl)[0] !== cs(plain)[0] };
+    }, P.r);
+    eq([look.on, look.onBg, look.onLook], [[P.r], true, true], 'open object: outlined like a focused object in Connections, not filled');
+    eq([look.hl, look.hlLook, look.hlFilled], [look.exp, true, true], 'linked items of the other list: highlighted exactly like linked objects on hover in Connections');
+    await page.fill('#lk-q-R', P.m); await page.waitForTimeout(400); eq(await page.locator('#lk-rows-R .lk-row').count(), 1, 'text filter of the right column');
+    await page.click('#lk-rows-R .lk-row'); await page.waitForTimeout(200);
+    eq([await page.textContent('#lk-det-L .dr-id'), await page.textContent('#lk-det-R .dr-id'), await page.locator('#drawer .drawer').count()], [P.r, P.m, 0], 'both windows open at the same time');
+    eq(await page.evaluate((mid) => [[...document.querySelectorAll('#lk-rows-L .lk-row.hl .lk-row-id')].map((e) => e.textContent).sort(), window.__rre.state().M.rmis.find((x) => x.id === mid).risks.map((r) => r.id).sort()], P.m).then(([a, b]) => a.join() === b.join()), true, 'the risks using the right item are highlighted in the left list');
+    const box = async (id) => page.locator(id + ' .lk-det').boundingBox(), bl = await box('#lk-det-L'), br = await box('#lk-det-R'), cl = await page.locator('#lk-rows-L').boundingBox(), cr = await page.locator('#lk-rows-R').boundingBox();
+    assert(bl.x + bl.width <= cl.x && cl.x + cl.width <= cr.x && cr.x + cr.width <= br.x, 'order on screen: left window, left list, right list, right window');
+    const rel = await page.textContent('#lk-rel'); assert(rel.includes('Linked in the workbook') && rel.includes(P.r + ' lists ' + P.m) && rel.includes('line ' + P.line), 'link status: ' + rel);
+    await page.click('#lk-det-L .chip.t-threat'); await page.waitForTimeout(200);
+    eq([await page.textContent('#lk-det-L .dr-id'), await page.textContent('#lk-det-R .dr-id'), await page.locator('#drawer .drawer').count()], [P.threat, P.m, 0], 'a link inside the left window opens in the left window');
+    await page.click('#lk-det-L .dr-head .icon-btn >> nth=0'); await page.waitForTimeout(200); eq(await page.textContent('#lk-det-L .dr-id'), P.r, 'back in the left window');
+    const before = await page.evaluate(() => ({ w: window.__spy.writes.length + window.__spy.creates.length + window.__spy.removes.length, ls: Object.keys(localStorage).sort(), items: window.__rre.state().M.risks.map((r) => r.items.length).join() }));
+    await page.click('#lk-link', { force: true }); await page.waitForTimeout(200);
+    assert(/write version of the app is still in development/.test(await page.textContent('#lk-msg')) && /Nothing was changed/.test(await page.textContent('#lk-msg')), 'Link explains why it does not work');
+    const after = await page.evaluate(() => ({ w: window.__spy.writes.length + window.__spy.creates.length + window.__spy.removes.length, ls: Object.keys(localStorage).sort(), items: window.__rre.state().M.risks.map((r) => r.items.length).join() }));
+    eq(after, before, 'Link writes nothing (files, browser storage, model)');
+    await page.fill('#lk-q-R', P.other); await page.waitForTimeout(400); await page.click('#lk-rows-R .lk-row'); await page.waitForTimeout(200);
+    assert((await page.textContent('#lk-rel')).includes('Not linked'), 'not linked: ' + await page.textContent('#lk-rel'));
+    await page.fill('#lk-q-R', ''); await page.waitForTimeout(300);
+    await page.selectOption('#lk-type-R', 'group'); await page.waitForTimeout(200); eq(await page.locator('#lk-rows-R .lk-row').count(), P.nG, 'right column switched to groups');
+    await page.click('#lk-rows-R .lk-row:has(.lk-row-id:text-is("' + P.g + '"))'); await page.waitForTimeout(200); eq(await page.textContent('#lk-det-R .dr-id'), P.g, 'group opened on the right');
+    await page.click('#lk-det-R .lk-close'); await page.click('#lk-det-L .lk-close'); await page.waitForTimeout(200);
+    eq([await page.locator('.lk-det').count(), (await page.textContent('#lk-bar')).includes('Open an object in the left column')], [0, true], 'windows closed');
     eq(page.errors, [], 'script errors');
   });
   await test('F6', 'Invalid files give a clear message and leave the tool usable', async () => {
