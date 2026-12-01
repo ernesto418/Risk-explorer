@@ -13,6 +13,7 @@ const NAV = [
   { key: 'components', label: 'Components', icon: 'component', count: () => M.components.length },
   { key: 'connections', label: 'Connections', icon: 'flow' },
   { key: 'linker', label: 'Linker helper', icon: 'link', dev: true },
+  { key: 'workspaces', label: 'Workspaces', icon: 'workspace' },
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'issues', label: 'Errors & warnings', icon: 'issues', count: () => M.issues.length },
 ];
@@ -71,8 +72,11 @@ async function loadFile(file, handle) {
     state.file = file; state.handle = handle || null; state.drawer = []; state.changed = false;
     state.ui.flow.focus = exprRemap(prevFocus); // the same objects (by type and ID) in the workbook just read; missing ones are dropped
     state.ui.flow.draft = null; state.ui.flow.pending = [];
-    const lk = state.ui.linker; // Linker helper: the same objects (by type and ID) in its two windows; missing ones are dropped
-    for (const side of ['L', 'R']) lk.open[side] = lk.open[side].map((o) => M.by[o.type] && M.by[o.type].get(o.key || o.id)).filter((o) => o && !o.removed);
+    const lk = state.ui.linker; // Linker helper: the same objects (by type and ID) in its two windows, filters and “Similar to”; missing ones are dropped
+    const same = (o) => { const x = o && M.by[o.type] && M.by[o.type].get(o.key || o.id); return x && !x.removed ? x : null; };
+    for (const side of ['L', 'R']) { lk.open[side] = lk.open[side].map(same).filter(Boolean); lk.flt[side].focus = exprRemap(lk.flt[side].focus); lk.flt[side].draft = null; lk.lq[side].sim = same(lk.lq[side].sim); }
+    state.ws = null; // a workspace sets itself again after opening its workbook (wsOpen)
+    lisaIndex(); // MiniLisa: index of the new workbook (vectors again if the model is loaded)
     buildSearchIndex();
     renderApp();
     if (!M.sheetNames.risk) toast('The workbook was opened, but no risk analysis sheet was recognised. See “Errors & warnings”.', 'error');
@@ -201,8 +205,9 @@ function welcome() {
         h('span.drop-ico', icon('folder', 26)), h('b', 'Choose the workbook…'), h('span', 'or drop the .xlsx file anywhere on this page')),
       h('ul.promises',
         h('li', icon('offline', 16), h('div', h('b', '100% local'), h('span', 'No server, no downloads, no fonts or scripts from the internet. Network access is blocked by the page’s own security policy.'))),
-        h('li', icon('eye', 16), h('div', h('b', 'Read-only by default'), h('span', 'The workbook is only read and never modified. Nothing is saved unless you turn on the optional write mode, which only adds baseline copies and change logs to a folder you choose.'))),
-        h('li', icon('lock', 16), h('div', h('b', 'Stays in memory'), h('span', 'The data lives in this browser tab only and is gone when you close it.')))),
+        h('li', icon('eye', 16), h('div', h('b', 'Read-only by default'), h('span', 'The workbook is only read and never modified. The tool saves files only into “Risk Explorer save data” in a folder you choose: the search index, if you ask for it, and with the optional write mode baseline copies and change logs.'))),
+        h('li', icon('lock', 16), h('div', h('b', 'Stays in memory'), h('span', 'The data lives in this browser tab only and is gone when you close it. A workspace you save keeps only the browser’s access to its files (Chrome / Edge), never their content.')))),
+      wsRecent(),
       h('details.expect', h('summary', icon('chevron', 12), 'Expected workbook layout'),
         h('ul',
           h('li', h('b', 'Architecture Assumptions'), ' — Assumption ID, Title, Description, Affected components, Linked risks, Validity for Alpha Release, Validity for Beta Release, Comment'),

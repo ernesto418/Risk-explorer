@@ -1,0 +1,14 @@
+{
+  "model_type": "bert",
+  "architectures": [
+    "BertModel"
+  ],
+  "hidden_size": 32,
+  "num_attention_heads": 1,
+  "num_hidden_layers": 1,
+  "intermediate_size": 32,
+  "vocab_size": 536,
+  "max_position_embeddings": 512,
+  "type_vocab_size": 2,
+  "_comment": "Fictional test fixture (tests/make_model_fixture.py), not a real language model."
+}

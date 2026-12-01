@@ -314,6 +314,7 @@ const FILTER_FIELDS = {
     { key: 'effect', label: 'Effects', get: (r) => qEnum(r.effect, r.effectRaw) },
     { key: 'index', label: 'Risk index (before)', from: 'Index and level, e.g. “15 (Medium)”', get: (r) => qIdx(r.index) },
     { key: 'category', label: 'Risk Treatment category', get: (r) => qEnum(r.category, r.categoryRaw) },
+    { key: 'rmiIds', label: 'RMI ID', from: 'Column “RMI ID”: the IDs of the mitigation items of its treatment, as written in the cell', get: (r) => r.rmiRaw },
     { key: 'items', label: 'Mitigation items', rel: true, from: 'RMI IDs of the “RMI ID” cell and the texts of those items', get: (r) => qIdTitles(uniq(r.items.map((o) => o.rmi))) },
     { key: 'groups', label: 'Mitigation groups', rel: true, from: 'Groups of its mitigation items', get: (r) => qIdTitles(r.groups) },
     { key: 'save', label: 'Description for SAVe database' },
@@ -329,6 +330,7 @@ const FILTER_FIELDS = {
   ],
   group: [
     { key: 'id', label: 'Group ID' }, { key: 'name', label: 'Security Measure Group' }, { key: 'treatment', label: 'Risk treatment' },
+    { key: 'rmiIds', label: 'RMI ID', from: 'Column “RMI ID”: the IDs of its mitigation items, as written in the cell', get: (g) => g.rmiRaw },
     { key: 'items', label: 'Mitigation items', rel: true, from: 'RMI IDs of its “RMI ID” cell and the texts of those items', get: (g) => qIdTitles(g.rmis) },
     { key: 'risks', label: 'Risks addressed', rel: true, from: 'Risks that use its items', get: (g) => qIdTitles(g.risks) },
   ],

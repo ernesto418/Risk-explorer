@@ -14,7 +14,7 @@ const TYPES = {
 
 let M = null; // current model
 const state = {
-  file: null, handle: null, view: 'overview', drawer: [], expanded: new Set(),
+  file: null, handle: null, view: 'overview', drawer: [], expanded: new Set(), ws: null, // ws: the workspace opened or saved last ({id, name}, 07s-workspaces.js)
   ui: {
     matrix: { show: 'risks', when: 'before', f: {} },
     /* hideNR: “Hide not relevant” of each view (on at start, independent per view / tab) */
@@ -27,8 +27,11 @@ const state = {
        dom: Dominance — null = off, else the dominant column (the crown) from which the search is evaluated */
     flow: { cols: ['threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, pending: [], hideNR: true, hideNRFlash: false, libOpen: false, dom: null },
     issues: { cats: new Set(), q: '', by: 'type' },
-    /* Linker helper (in development): object type, text filter and details stack (objects) of each column, L = left, R = right */
-    linker: { types: { L: 'risk', R: 'rmi' }, q: { L: '', R: '' }, open: { L: [], R: [] }, linkMsg: false },
+    /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
+       type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
+    linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
+      flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
+      lq: { L: { text: '', sim: null }, R: { text: '', sim: null } } },
   },
 };
 
