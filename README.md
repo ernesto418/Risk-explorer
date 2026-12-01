@@ -138,7 +138,7 @@ loading (a progress bar shows it).
 The index is as confidential as the original Excel files, so it must stay in the same repository (the app warns, and asks
 again if the workbook is not in that folder). The app keeps it in `Risk Explorer save data/` as
 `<workbook>.<date>_<time>.rre-index.json`, next to a `README.txt` (written once) that explains the files. Next time,
-choose the folder before loading the models folder: vectors of unchanged objects are reused and only changed objects are
+choose the folder before loading the models folder (or open a workspace that keeps it): vectors of unchanged objects are reused and only changed objects are
 computed again (meanwhile the search uses their previous vectors). The SHA-256 of the workbook in the index tells whether
 it is up to date. Only the newest index of each workbook is kept: the older one is deleted once the new one is saved; if
 another program holds it, it stays until a later save.
@@ -148,12 +148,15 @@ another program holds it, it stays until a later save.
 
 ## Workspaces (Chrome / Edge)
 
-A workspace remembers the files you work with — the risk analysis workbook and the MiniLisa models folder — so you can
-open them again with one click: on the start screen (**Recent workspaces**) or on the **Workspaces** page.
+A workspace remembers the files you work with — the risk analysis workbook, the MiniLisa models folder and the folder
+of the saved search index — so you can open them again with one click: on the start screen (**Recent workspaces**) or on the **Workspaces** page.
 
-- **Save as new workspace…** (Workspaces page) keeps the workbook open now and the models folder, if loaded. Open the
-  workbook with **Open…** or drop it on the page, so the browser can open it again later.
-- **Open** asks the browser for permission to read the files again, opens the workbook and loads the models folder.
+- **Save as new workspace…** (Workspaces page) keeps the workbook open now, the models folder, if loaded, and the index
+  folder, if chosen (**Save the index…**). Open the workbook with **Open…** or drop it on the page, so the browser can
+  open it again later.
+- **Open** asks the browser for permission again (to read the workbook and the models folder, to write the index), opens
+  the workbook and loads the models folder; the saved index is reused, so only changed objects are computed. If the
+  browser asks for each permission separately, click Open again for the ones that were not allowed.
 - **Update** (with confirmation) keeps the files open now instead; **Rename** and **Delete** (the files are not touched).
 - Only the names and the browser’s access to the files are kept, in this browser — never their content or other
   settings. A moved or renamed file is not found again.

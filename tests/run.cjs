@@ -68,7 +68,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
   await test('S2', 'Source: disk writes exist only inside safeWrite() in 07w-write.js', () => {
     for (const { f, s } of src) {
       const n = (s.match(/createWritable/g) || []).length, c = (s.match(/getFileHandle\([^)]*create:\s*true/g) || []).length, rw = (s.match(/readwrite/g) || []).length - (s.match(/\.transaction\(WS_STORE, 'readwrite'\)/g) || []).length; // IndexedDB (S7), not the disk
-      if (f === '07w-write.js') { eq([n, c, rw], [1, 1, 3], 'write API occurrences in ' + f); const rw2 = s.slice(s.indexOf('async function rawWrite'), s.indexOf('async function safeAppendLog')); assert(rw2.includes('createWritable'), 'createWritable is not inside rawWrite');
+      if (f === '07w-write.js') { eq([n, c, rw], [1, 1, 5], 'write API occurrences in ' + f); // readwrite: write mode's folder, the workbook save, the index folder (chosen, and reopened from a workspace: query + request) const rw2 = s.slice(s.indexOf('async function rawWrite'), s.indexOf('async function safeAppendLog')); assert(rw2.includes('createWritable'), 'createWritable is not inside rawWrite');
         const callers = s.split(/\n(?=(?:async )?function )/).filter((c) => /await rawWrite\(/.test(c)).map((c) => /function (\w+)/.exec(c)[1]).sort(); eq(callers, ['safeAppendLog', 'safeWrite', 'writeWorkbookFile'], 'functions that call rawWrite'); }
       else { eq([n, c, rw], [0, 0, 0], 'write API occurrences in ' + f); assert(!/rawWrite\(/.test(s), f + ' calls rawWrite'); assert(f === '07z-edit.js' || !/writeWorkbookFile\(/.test(s), f + ' writes the workbook'); }
     }
@@ -697,16 +697,19 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq([await lp.evaluate(() => window.__csp), lp.reqs.filter((u) => !u.startsWith(URL_T)), await lp.evaluate(() => window.__spy.writes)], [[], [], []], 'no CSP violation, no request, no file written');
     eq(lp.errors, [], 'script errors');
   });
-  await test('F27', 'Workspaces (Chrome / Edge): Save keeps only the browser’s access to the workbook and the models folder (IndexedDB); Open reopens both; Rename, Update and Delete; nothing else stored, nothing written', async () => {
+  await test('F27', 'Workspaces (Chrome / Edge): Save keeps only the browser’s access to the workbook, the models folder and the index folder (IndexedDB); Open reopens them and the saved index is reused; Rename, Update and Delete; nothing else stored, nothing written', async () => {
     await nav(lp, 'workspaces'); await lp.waitForSelector('#ws-save');
     eq(await lp.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)), [], 'nothing stored before Save');
+    await lp.click('#ws-save-index'); await lp.waitForSelector('#save-warn'); await lp.click('#save-choose');
+    await lp.waitForFunction(() => window.__rre.L.lisa.saved, null, { timeout: 30000 }); await lp.waitForSelector('#ws-list, .ws-body .empty');
     await lp.click('#ws-save'); await lp.fill('#ws-name', 'Test WS'); await lp.click('#ws-ok'); await lp.waitForSelector('#ws-list .ws-row');
-    const recs = () => lp.evaluate(async () => (await window.__rre.W.wsAll()).map((w) => ({ name: w.name, wb: w.workbook.name, file: w.workbook.handle.kind, models: w.models ? w.models.handle.kind : null, keys: Object.keys(w).sort(), updated: w.updated })));
+    const recs = () => lp.evaluate(async () => (await window.__rre.W.wsAll()).map((w) => ({ name: w.name, wb: w.workbook.name, file: w.workbook.handle.kind, models: w.models ? w.models.handle.kind : null, save: w.save ? w.save.handle.kind : null, keys: Object.keys(w).sort(), updated: w.updated })));
     const saved = await recs();
-    eq(saved.map(({ updated, ...x }) => x), [{ name: 'Test WS', wb: 'workbook.xlsx', file: 'file', models: 'directory', keys: ['created', 'id', 'models', 'name', 'updated', 'workbook'] }], 'saved: a name and the access to the two files, nothing else');
+    eq(saved.map(({ updated, ...x }) => x), [{ name: 'Test WS', wb: 'workbook.xlsx', file: 'file', models: 'directory', save: 'directory', keys: ['created', 'id', 'models', 'name', 'save', 'updated', 'workbook'] }], 'saved: a name and the access to the workbook, the models folder and the index folder, nothing else');
     await lp.goto(URL_T); await lp.waitForSelector('#ws-recent .ws-row', { timeout: 8000 });
     await lp.click('#ws-recent .ws-row [data-act="open"]'); await lp.waitForSelector('.topbar', { timeout: 8000 });
     const r = await lisaWait(); eq(r.status, 'ready', 'models folder loaded again from the workspace (' + r.msg + ')');
+    eq(await lp.evaluate(() => { const L = window.__rre.L.lisa; return [!!window.__rre.save.dir, L.reused === L.docs.length, L.computed]; }), [true, true, 0], 'index folder reopened from the workspace: the saved index is reused, nothing computed');
     eq(await lp.evaluate(() => [window.__rre.state().M.file.name, window.__rre.state().state.ws.name, window.__rre.L.lisa.docs.length > 0]), ['workbook.xlsx', 'Test WS', true], 'workbook opened from the workspace');
     await nav(lp, 'workspaces'); await lp.waitForSelector('#ws-list .ws-row.cur');
     await lp.click('#ws-list [data-act="rename"]'); await lp.fill('#ws-name', 'Renamed WS'); await lp.click('#ws-ok'); await lp.waitForTimeout(400);

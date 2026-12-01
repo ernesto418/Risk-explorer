@@ -25,8 +25,9 @@ mode edits — a BSI 200-3 cybersecurity risk analysis kept in an Excel workbook
   index. Never add another write or delete path, another deletable kind (without the owner), or an overwrite of
   existing files. Workbook edits must go through the `ChangeSet` pipeline in `07z-edit.js` (preview → verify → write).
 - **Browser storage**: only the theme (localStorage) and the workspaces the user saves explicitly (IndexedDB, written only
-  in `wsWrite` of `07s-workspaces.js`: names + read-only handles of the workbook and the models folder, nothing else).
-  Workbook content, filters and the search index never go into browser storage (test S7).
+  in `wsWrite` of `07s-workspaces.js`: names + handles of the workbook and the models folder (read only) and of the
+  folder chosen for the search index (its write access is asked again only by `reuseSaveFolder` in `07w-write.js`),
+  nothing else). Workbook content, filters and the search index never go into browser storage (test S7).
 - **Render workbook text only as text** (`h()` / `textContent`), never `innerHTML`.
 - **UI, code and docs in English.** The project owner writes in Spanish — answer them in Spanish.
 - **Never commit real workbooks, baselines or change logs**; fixtures and the sample are fictional.

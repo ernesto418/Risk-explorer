@@ -109,6 +109,14 @@ async function safeDelete(kind, name) {
   await top.getFileHandle(name); // must exist as a file in the folder
   await top.removeEntry(name); // not recursive
 }
+/** A folder chosen earlier for the index (kept in a workspace): asks the browser again for read and write access to it
+    (the only other place that asks for write access) and uses it for the index. Throws when it is not allowed. */
+async function reuseSaveFolder(dir) {
+  let p = await dir.queryPermission({ mode: 'readwrite' });
+  if (p !== 'granted') p = await dir.requestPermission({ mode: 'readwrite' });
+  if (p !== 'granted') throw new Error('the browser was not allowed to write to the index folder “' + (dir.name || 'chosen folder') + '”');
+  save.dir = dir;
+}
 /** Lets the user choose the folder that keeps the search index (read and write), after a warning: the index is as
     confidential as the workbook, so it belongs in the workbook's folder (the same repository). */
 function chooseSaveFolder(after) {
