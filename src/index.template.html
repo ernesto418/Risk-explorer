@@ -7,8 +7,10 @@
   The Content-Security-Policy below makes the browser itself refuse every network
   request (default-src 'none', connect-src 'none') and only run the one script and
   stylesheet embedded in this file (identified by their SHA-256 hashes).
+  'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
+  MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{SCRIPT_HASH}}'; style-src '{{STYLE_HASH}}'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{SCRIPT_HASH}}' 'wasm-unsafe-eval'; style-src '{{STYLE_HASH}}'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>

@@ -10,12 +10,20 @@ mode edits — a BSI 200-3 cybersecurity risk analysis kept in an Excel workbook
 
 ## Hard rules (do not break)
 - **No network at runtime, no CDN.** Everything stays inline in one HTML file that works 100 % offline; the CSP must
-  stay `default-src 'none'` with hash-pinned script/style (ARCHITECTURE §3, §14).
-- **Libraries / external code are allowed only when vendored**: browser build stored in `src/vendor/`, exact version,
-  license and SHA-256 recorded in `src/vendor/README.md`, inlined by `build.mjs` (ARCHITECTURE recipe 18.5).
+  stay `default-src 'none'` with hash-pinned script/style (ARCHITECTURE §3, §14). The **only** extra source is
+  `'wasm-unsafe-eval'` in `script-src`, for the MiniLisa search engine (owner decision 2026-12); never add
+  `unsafe-inline`, `unsafe-eval`, `blob:` or URLs.
+- **Libraries / external code are allowed only when vendored**: browser build stored in `src/vendor/` — or a bundle made
+  by a committed script in `tools/` from exact versions (`node tools/vendor-minilisa.mjs <MiniLisa checkout>`) — exact
+  version, license and SHA-256 recorded in `src/vendor/README.md`, inlined by `build.mjs` (ARCHITECTURE recipe 18.5).
+  Large binaries (the WebAssembly engine and the model of MiniLisa) are **not** vendored: they are read from the models
+  folder the user chooses, read only, and used only if their SHA-256 equals the pin in `src/js/05l-lisa.js`.
 - **Nothing is modified by mistake.** Disk writes only through `safeWrite` / `safeAppendLog` / `writeWorkbookFile`
   (which call `rawWrite`) in `src/js/07w-write.js`. Never add another write path, delete API or overwrite of existing
   baselines/logs. Workbook edits must go through the `ChangeSet` pipeline in `07z-edit.js` (preview → verify → write).
+- **Browser storage**: only the theme (localStorage) and the workspaces the user saves explicitly (IndexedDB, written only
+  in `wsWrite` of `07s-workspaces.js`: names + read-only handles of the workbook and the models folder, nothing else).
+  Workbook content, filters and the search index never go into browser storage (test S7).
 - **Render workbook text only as text** (`h()` / `textContent`), never `innerHTML`.
 - **UI, code and docs in English.** The project owner writes in Spanish — answer them in Spanish.
 - **Never commit real workbooks, baselines or change logs**; fixtures and the sample are fictional.
@@ -30,9 +38,13 @@ mode edits — a BSI 200-3 cybersecurity risk analysis kept in an Excel workbook
 node build.mjs
 node tests/run.cjs
 python3 tests/make_fixtures.py
+python3 tests/make_model_fixture.py
+node tools/vendor-minilisa.mjs ../MiniLisa
 ```
 Build → `dist/risk-register-explorer.html`. Tests need Playwright + Chromium and Python openpyxl (fixtures also need
-LibreOffice). File load order = alphabetical file names in `src/js/` (ARCHITECTURE §3).
+LibreOffice; the model fixture needs onnx, tokenizers, numpy). The first test run fetches the ONNX Runtime engine
+(27 MB) once with npm into `tests/.cache/` (git-ignored, checked by SHA-256). File load order = alphabetical file names in
+`src/js/` (ARCHITECTURE §3).
 
 ## Definition of done
 - `node tests/run.cjs` green; new rules/editable fields have a test (`tests/TEST_PLAN.md` updated).

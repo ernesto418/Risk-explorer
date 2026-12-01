@@ -37,7 +37,9 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 | New view or change a view | §8, §9, recipe 18.4 |
 | Matrix, colors, thresholds, scale values | §7, §9 |
 | Connections view (focus, hover, clicks) | §9.8 |
-| Linker helper (two detail windows, link status, Link button) | §8, §9.12, §11 |
+| Linker helper (two detail windows, link status, Link button, column filters) | §8, §9.11, §9.12, §11 |
+| MiniLisa search (models folder, index, BM25 / cosine, restriction) | §3, §9.12, §9.13, §14, recipe 18.5 |
+| Workspaces (saved access to the workbook and the models folder) | §9.14, §14 |
 | Connections search (logical search, content filters, library, Dominance) | §9.8, §9.11, §14, recipe 18.6 |
 | Baselines, logs, History | §10, §12 |
 | Export | §13 |
@@ -50,14 +52,19 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 
 - **Local only.** No network at runtime, no CDN, no web fonts loaded from URLs. Enforced by the CSP (§3) and tests
   S1/S3. **Third-party libraries and external code are allowed** if they are vendored in `src/vendor/` and inlined into
-  the built HTML, so it keeps working 100 % offline (recipe 18.5). The current code uses none (see D2).
+  the built HTML, so it keeps working 100 % offline (recipe 18.5). Vendored today: the MiniLisa search algorithms and
+  Transformers.js with ONNX Runtime Web (D26). The only CSP addition is `'wasm-unsafe-eval'` (the embedded script may
+  compile WebAssembly); the engine binary and the model are read from the user’s models folder, only with the pinned
+  SHA-256 (§14).
 - **Single HTML file** for users (`dist/risk-register-explorer.html`); sources stay modular in `src/`.
 - **Excel stays the database.** The app interprets it; it does not replace it.
 - **Nothing is modified by mistake.** Read-only by default; every disk write goes through one guarded function family
-  (§10); workbook edits are verified cell by cell (§11).
+  (§10); workbook edits are verified cell by cell (§11). Browser storage holds only the theme (localStorage) and the
+  workspaces the user saves explicitly (IndexedDB: names + read access to the workbook and the models folder, D27).
 - **English UI.** (The project owner communicates in Spanish; code, UI and docs are English.)
 - **Single user** on the workbook (no concurrent Excel co-authoring while the app writes).
-- Target browsers: current Edge/Chrome (write mode needs the File System Access API); Firefox read-only.
+- Target browsers: current Edge/Chrome (write mode, the models folder and workspaces need the File System Access API);
+  Firefox read-only, without MiniLisa’s meaning-based search and without workspaces.
 
 ## 2. Repository layout
 
@@ -65,17 +72,20 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 build.mjs                  concatenates src/ into dist/ (no dependencies)
 src/index.template.html    page skeleton + CSP with hash placeholders
 src/styles.css             all styles (light/dark via CSS variables)
-src/vendor/                optional third-party code (*.js / *.css), inlined before the app; registry in its README.md
+src/vendor/                third-party code (*.js / *.css), inlined before the app; registry + licenses/ in its README.md
+tools/vendor-minilisa.mjs  rebuilds the vendored MiniLisa algorithms and Transformers.js bundle from exact versions
 src/js/01-util.js          DOM builder h(), icons, string/number helpers, fuzzy matching
 src/js/02-xlsx.js          minimal read-only XLSX/ZIP reader
 src/js/03-config.js        scales, bands, categories, BSI threat catalogue, issue catalogue
 src/js/04-model.js         buildModel(): sheets -> linked objects + all checks
 src/js/05-ui-core.js       shared UI: chips, pills, badges, object cards, detail renderers, side panel, filters
+src/js/05l-lisa.js         MiniLisa search engine: index of all objects, BM25 + cosine, models folder (pinned SHA-256)
 src/js/05q-query.js        search language of Connections: expression trees, parser/printer, content filters, library, evaluation
 src/js/06-views-a.js       views: overview, risk matrix, risks, threats
 src/js/07-views-b.js       views: mitigations, assumptions, components, connections, issues
 src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder
-src/js/07l-linker.js       Linker helper view (in development): two columns, a details window on each side, link status
+src/js/07l-linker.js       Linker helper view (in development): two columns (filter, then MiniLisa), a details window on each side
+src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), Workspaces view
 src/js/07w-write.js        write mode: guarded disk writes, baselines, change logs, snapshot/diff
 src/js/07x-history.js      History view and per-object change history
 src/js/07y-export.js       Export to Excel (own XLSX writer)
@@ -83,7 +93,8 @@ src/js/07z-edit.js         editing the workbook (change sets, XML patching, veri
 src/js/08-main.js          app shell: file opening, navigation, search, dialogs, theme, start-up
 assets/                    icon (svg/png/ico); embedded into the HTML by build.mjs
 sample/make_sample.py      generates the fictional sample workbook (with deliberate mistakes)
-tests/                     run.cjs (Playwright suite), TEST_PLAN.md, xlsx_diff.py, make_fixtures.py, fixtures/
+tests/                     run.cjs (Playwright suite), TEST_PLAN.md, xlsx_diff.py, make_fixtures.py, fixtures/,
+                           make_model_fixture.py (fictional tiny model in fixtures/models/), .cache/ (engine from npm, git-ignored)
 dist/                      built single file (committed for users)
 ```
 
@@ -92,18 +103,22 @@ dist/                      built single file (committed for users)
 - `node build.mjs` reads every `src/js/*.js` **in alphabetical order**, concatenates them into one
   `(() => { "use strict"; … })()` and inlines it with `styles.css` into `index.template.html`.
   Consequences: all files share one scope (top-level `const`/`function` are visible to later files); **the file name
-  decides load order** (`05-ui-core` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
+  decides load order** (`05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
   may only use what earlier files defined; functions may reference later files because they run after start-up.
 - Before the app, `build.mjs` inlines **`src/vendor/*.js`** (alphabetical, classic-script scope, each ends with `;`;
   `</script` is escaped) and **`src/vendor/*.css`**. Vendor scripts run first and expose their API on `globalThis`;
   the app (inside its IIFE) uses them as globals.
 - The CSP in the template is filled with the **SHA-256 of the exact script and style**:
-  `default-src 'none'; script-src 'sha256-…'; style-src 'sha256-…'; img-src data:; connect-src 'none'; …`.
-  Never add `unsafe-inline`, external URLs or `<link href>` other than `data:` (test S3).
+  `default-src 'none'; script-src 'sha256-…' 'wasm-unsafe-eval'; style-src 'sha256-…'; img-src data:; connect-src 'none'; …`.
+  `'wasm-unsafe-eval'` only lets the pinned script compile WebAssembly (the ONNX Runtime engine of MiniLisa, D26); it does
+  not allow JavaScript eval. Never add `unsafe-inline`, `unsafe-eval`, `blob:`, external URLs or `<link href>` other
+  than `data:` (test S3). The CSP also stops the library defaults: Transformers.js points ONNX Runtime at a CDN unless
+  `wasmPaths` is cleared (`lisaLoadDir` does), and such a load is refused by the browser.
 - The icon is embedded as `data:` URIs (`assets/icon.svg`, `icon-32.png`, `icon-256.png`).
 - `node build.mjs --test` writes `dist/risk-register-explorer.test.html` that additionally exposes
-  `window.__rre = { state(), write, hist, safeWrite, snapshot, diffSnapshots, EXPORTS, edit, Q }` (`Q` = parser, printer,
-  evaluation and library of the search, §9.11). It is used only by
+  `window.__rre = { state(), write, hist, safeWrite, snapshot, diffSnapshots, EXPORTS, edit, Q, L, W }` (`Q` = parser, printer,
+  evaluation and library of the search, §9.11; `L` = MiniLisa and the Linker column filter; `W` = workspaces) and adds the
+  SHA-256 of the fictional test model (`tests/fixtures/models`) to `MODEL_SHA256`. It is used only by
   tests, deleted after the run, and git-ignored. The shipped file has no hook.
 - Start-up (`08-main.js`, last lines): `initTheme()`, `initTooltip()`, `initFileHandling()`, `renderApp()`.
 
@@ -289,11 +304,14 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    - After reading a workbook again the focus is remapped by type and ID (`exprRemap`); missing objects are dropped.
 
 12. **linker** – **Linker helper, in development** (`07l-linker.js`, state `state.ui.linker`; D25). A notice says that it
-   is a first version, that linking does not work (the write version is in development) and that the search engine
-   (MiniLisa) is not included yet; the navigation marks it “dev”. Two columns, each with an object-type selector
-   (default: risks left, mitigation items right), a plain text filter (ID, name, title) and the list of every object of
-   that type (removed items excluded, not-relevant risks marked). A click in the left list opens the object in the
-   **left details window** (left of the lists), in the right list in the **right window** (right of the lists); both can
+   is a first version and that linking does not work (the write version is in development); the navigation marks it
+   “dev”. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
+   the objects of that type (removed items excluded, not-relevant risks marked), found in two optional steps:
+   **1. filter** — a search of the column’s own type, made of the Connections pieces (`flowSearchMini`, `flowSearchRow`,
+   `flowFocusBar`, `flowLibrary`, `filterDialog`) with the column’s own `ui` (`flt[side]`) and an `api` (IDs `lk-L-…` /
+   `lk-R-…`, `type()`, `check`, `usable`, §9.11); **2. MiniLisa** (§9.13) — words, a question or “Similar to” the object
+   open in the other window, searched only among the objects the filter keeps, listed by relevance (#rank, W = words,
+   M = meaning). A click in the left list opens the object in the **left details window** (left of the lists), in the right list in the **right window** (right of the lists); both can
    be open at once, the global side panel stays closed. The object open in a window is outlined in its list (`.lk-row.on`
    = `.fnode.focus`, outline only), and every object of the other list linked to it gets `.hl`, the same rule as the
    linked objects of a hovered object in Connections (shared CSS; linked = `lkRelation(…).linked`, the links of the
@@ -303,7 +321,41 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    (`lkRelation`: risk–item by the risk’s “RMI ID” cell with its line, item–group by the group’s “RMI ID” cell,
    risk–assumption, risk–component, risk–threat, risk–group through items; every other pair through shared risks; same
    type = compare). **Link** has `aria-disabled` and only shows why it does not work: it calls no write function and
-   changes nothing (test F24). After reading a workbook again the open objects are remapped by type and ID.
+   changes nothing (test F24). After reading a workbook again the open objects, the filters and “Similar to” are
+   remapped by type and ID.
+   - *Column filter* (`lkCheck`, `lkFilter`, `lkUsable`; D28): only objects, content filters and saved searches of the
+     column’s type. An ID of another type (`RMI-003` in a risk column), or a filter / saved search of another type, is
+     refused with a hint (“create a content filter: “Any attribute” contains RMI-003”); Apply and Enter do nothing. The
+     filter builder skips the object step (`api.type`), the library panel (above the columns, one at a time) lists only
+     usable entries and says how many are hidden; the library itself is the one of Connections (renames and deletions
+     reach every search: `searchFocuses`). Changing the column type clears its filter. Evaluation: every term is a set of
+     objects of the type, combined per object (`qBool` with `d = {[T]: [o]}`).
+13. **MiniLisa** (`05l-lisa.js`; D26) — one index per workbook over every object (risks, items, groups, threats,
+   assumptions, components); text = the object’s own attributes (`fieldValues` of “Any attribute”). **Keywords**: BM25
+   with prefix/infix matching and quoted phrases (`MiniLisa.KeywordIndex`, `applyPhrases`). **Meaning**: e5 vectors
+   (mean of the token vectors, normalised; “passage: ” / “query: ” prefixes) and exact cosine (`MiniLisa.vectorSearch`).
+   Both fused with Reciprocal Rank Fusion, at most `LISA_LIMIT` = 40 results, semantic hits more than 0.08 below the best
+   one dropped (`MiniLisa.fuse`, MiniLisa’s defaults). **Restriction**: `lisaSearch(query, type, allowed)` builds a mask
+   (type ∧ the column filter’s set, minus the “Similar to” object) and passes it to both scorers, which skip the other
+   objects while scoring — never “rank everything, then filter” (test F26: the cosine list is exactly the considered
+   objects in the independent order; a restricted search finds objects that filtering afterwards loses). BM25 statistics
+   (IDF) stay those of the whole index. **Models folder** (`lisaPickFolder` → `showDirectoryPicker({mode: 'read'})`,
+   `lisaLoadDir`): MiniLisa’s layout, files found by name up to 4 levels deep — `model_quantized.onnx`,
+   `tokenizer.json`, `tokenizer_config.json`, `config.json`, `special_tokens_map.json`, and the engine
+   `ort-wasm-simd-threaded.asyncify.wasm`; the `.mjs` next to it is never run (the engine JavaScript is inside the
+   vendored bundle). Engine and model must match `ENGINE_SHA256` / `MODEL_SHA256` or the folder is **refused** with a
+   message and nothing is loaded. Transformers.js gets its files through `env.fetch` answered from the folder
+   (`new Response(file)`, no request), `allowRemoteModels`/caches off, one thread, no worker. Vectors are computed in
+   batches after loading (progress in the MiniLisa card), one model call at a time (`lisa.queue`), again for every
+   workbook; nothing is stored. Status: off / checking / loading / indexing / ready / error (`lisa.listeners`).
+14. **workspaces** (`07s-workspaces.js`; D27) — a workspace = `{ id, name, created, updated, workbook: {name, handle},
+   models: {name, handle} | null }` in IndexedDB `rre-workspaces` (store `workspaces`), nothing else. The database is
+   created by the first Save only (listing checks `indexedDB.databases()` first); writes only in `wsWrite` (`wsPut`,
+   `wsDel`; test S7). Save needs the browser’s access to the workbook (`state.handle`: opened with Open… or dropped;
+   the file-input fallback has none). Open (`wsOpen`, on the welcome screen “Recent workspaces” or the Workspaces page)
+   asks read permission for both handles in the same click, reads the workbook with `getFile()` → `loadFile`, then
+   loads the models folder in the background; `state.ws` = the current one. Update (confirmation) replaces the two
+   sources, Rename (unique names, any case), Delete (confirmation; the files are not touched). Chromium only.
 
 **Hide removed** (`removedToggle`, `state.ui.mit.hideRemoved`, on by default) exists only in the Mitigations items tab:
 it is the only place where removed items can appear (with its own search). Everywhere else they are absent because
@@ -399,7 +451,14 @@ The Connections export states the search as text and the definition of every `@n
   the network because of the CSP; review it before adding (recipe 18.5). No `innerHTML`, `eval`, `new Function` (S1); cell text
   is rendered as text (test S5 with injection fixture).
 - Disk writes only via §10 guards; no delete API anywhere (`removeEntry` forbidden by S1).
-- `localStorage` holds only the theme preference. The search library (§9.11) lives in memory; it leaves the tab only as a
+- WebAssembly: the CSP allows `'wasm-unsafe-eval'` only (S3), for ONNX Runtime. Its binary and the model come from a
+  folder the user chooses, opened **read only**; both are accepted only with the pinned SHA-256 (`ENGINE_SHA256`,
+  `MODEL_SHA256`) — any other file is refused (F26). The `.mjs` engine file of the folder is never executed; the engine
+  JavaScript is part of the vendored, hash-pinned script.
+- `localStorage` holds only the theme preference. **IndexedDB** holds only the workspaces the user saves (names and
+  read-only file/folder handles, never content; only written by `wsWrite`, S7). On `file://` pages the browser storage
+  is shared by all local pages, so another local HTML file could see the workspace names (it cannot read the files
+  without the user’s permission). The search library (§9.11) lives in memory; it leaves the tab only as a
   download chosen by the user (`blob:` link, like the export) and comes back only through a file input; loaded entries
   are validated field by field and every text is rendered with `h()` (tests F20–F21).
 - Real workbooks, baselines and logs must never be committed (`.gitignore`); all fixtures are fictional.
@@ -411,7 +470,12 @@ Groups: **S** static/security guarantees, **F** functional reading/checks/views,
 baselines, **H** history, **E** editing (each edit is diffed independently with `tests/xlsx_diff.py` / openpyxl).
 Write tests use the browser’s private file system (OPFS) and shimmed pickers — never real folders.
 `tests/TEST_PLAN.md` lists every test and what is still to automate. Fixtures: `python3 tests/make_fixtures.py`
-(regenerates sample, LibreOffice copy, Excel-style rich-text copy, injection and broken files).
+(regenerates sample, LibreOffice copy, Excel-style rich-text copy, injection and broken files) and
+`python3 tests/make_model_fixture.py` (a fictional tiny stand-in for the search model with the real file names and
+inputs/outputs — one fixed vector per word of the sample — in `tests/fixtures/models/busqueda/`; needs onnx, tokenizers,
+numpy). The real model is never needed. The real engine binary (27 MB) is fetched once by `run.cjs` with
+`npm pack onnxruntime-web@<ENGINE_VERSION>` into the git-ignored `tests/.cache/` and checked against `ENGINE_SHA256`.
+MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files in OPFS and the shimmed pickers.
 **Every change must keep the suite green; add a test for every new rule or editable field.**
 
 ## 16. Decision log
@@ -443,6 +507,9 @@ Write tests use the browser’s private file system (OPFS) and shimmed pickers �
 | D23 | Library of filters and searches kept in memory; kept between sessions only as a downloaded JSON file loaded again by the user; nothing in `localStorage` | “Stays in memory” promise and §14: filter words can contain workbook content; `file://` pages share one storage origin. Can be changed by the owner (then update §14 and test S4). |
 | D24 | Connections **Dominance**: optional point of view, off by default (off = D21 unchanged); the crown chooses the dominant column, whose objects become the only anchors; other columns show only what the shown dominant objects link, on the witness risks of the search (paths that satisfy it); assumption ↔ component only through risks (the “Affected components” of the assumptions sheet is not used); default crown = leftmost active column; a crown is applied before the search and is not part of saved searches | Owner request (2026-11): the meaning of AND depends on the point of view (`RMG01 AND RMG04` = an item in both groups with the crown on items, a risk treated by both with the crown on risks). Owner decisions: only paths that satisfy the search (not every risk of a dominant object), objects linked to no dominant object hidden also with the crown on risks, the direct assumption → component link ignored for now. |
 | D25 | **Linker helper** as its own page, marked in development: two lists side by side with a details window on the side of each list (in the page, not overlay drawers), so both details stay open next to the lists; links inside a window stay in it (`withOpener`); a Link button that does nothing but explain that writing is in development; plain text filter until the search engine (MiniLisa) is added | Owner request (2026-11): compare two objects before linking them. Writing is disabled (D20), so the button must not touch the workbook; in-page windows keep both lists usable while two details are open. |
+| D26 | MiniLisa in the Linker helper: vendored algorithms + Transformers.js / ONNX Runtime (bundle built by `tools/vendor-minilisa.mjs`); CSP + `'wasm-unsafe-eval'` only; engine binary and model read from MiniLisa’s models folder, read only, accepted only with the pinned SHA-256 (otherwise refused); not a term of the logical search but a step after the filter, searching only among what the filter keeps (skipped while scoring); at most 40 results as in MiniLisa | Owner decisions (2026-12): vector search wanted (rules changed for it), folder like MiniLisa, “warn and refuse” other models, MiniLisa not combinable with AND/OR because with it the order of the factors changes the result. The engine’s JavaScript is vendored so no code from the folder runs; the CSP keeps refusing any other source. The bundle leaves out one unused class, the Mistral 3 one (`Mistral3` + `ForConditionalGeneration`, never written in one piece in this repository): GitHub secret scanning takes its 32-character name for a Mistral AI API key and refuses the push (owner decision; the plugin in `tools/vendor-minilisa.mjs` explains it and stops if the library changes). |
+| D27 | Workspaces: named, explicit saves of the browser’s read access to the risk workbook and the models folder, in IndexedDB; nothing else (no content, no view state); Chromium only | Owner decisions (2026-12): one click to reopen the files (only possible with stored handles), “for now only the files”, explicit Save / Update with confirmation, no write-mode folder. A second workbook will be one more source of the same record. |
+| D28 | Linker column filters use only the column’s own type; an ID or filter of another type is refused with a hint to use a content filter; the risk’s and the group’s “RMI ID” cell is an own attribute (so “Any attribute” contains RMI-003 finds the risks listing it — also in Connections) | Owner: the fields always come from the column’s module, and searching a risk’s attributes for RMI-003 must find the risks whose treatment lists it. |
 
 ## 17. Known limitations and open points
 
@@ -454,7 +521,12 @@ Write tests use the browser’s private file system (OPFS) and shimmed pickers �
   links, so comparing an old baseline with a new one shows every link as changed once.
 - Look-alike headers (a new column starting with “Frequency”, “Effects”, “Risk index”, “Comment”…) placed left of the
   original can be picked instead; header detection takes the first match.
-- Write mode and History folder access need Chromium (File System Access API).
+- Write mode, History folder access, the models folder and workspaces need Chromium (File System Access API).
+- MiniLisa: the meaning-based search is tested only with a fictional tiny model (the real model cannot be fetched in CI);
+  the real model is checked by its pinned SHA-256 and was tested by MiniLisa. A newer engine or model needs new pins.
+  Vectors are recomputed for every workbook and session (nothing is stored), which takes a while on large workbooks.
+- Workspaces keep handles, not paths: a moved or renamed file is not found again (the workspace says so); the stored
+  names are visible to other local `file://` pages of the same browser.
 - Search: a saved search refers to objects by ID, so in another workbook it may not resolve (shown as “cannot be used
   here”); a search with more than 512 conjunctions in normal form is still evaluated exactly but its columns are not
   restricted; duplicate IDs (C_DUP_ID) are written in a search as their first object; the library is lost when the tab
@@ -482,7 +554,9 @@ add it to `NAV` in `08-main.js` → optional `EXPORTS.<key>` and `ADDERS.<key>` 
 `tests/run.cjs` (S4 tour) and a functional test.
 
 **18.5 Use a third-party library.** Check the license allows redistribution (MIT/BSD/Apache-2.0/ISC…) → download the
-**browser build** (UMD/IIFE that defines a global; no build step, no runtime imports) of an **exact version** → save it
+**browser build** (UMD/IIFE that defines a global; no runtime imports) of an **exact version** — or, when the library
+ships only ES modules, write a script in `tools/` that installs exact versions and bundles them as an IIFE (like
+`tools/vendor-minilisa.mjs`, which also writes the registry rows and the license texts) → save it
 as `src/vendor/<name>-<version>.js` (and `.css`) with its license header → add a row (file, library, version, source,
 license, SHA-256) to `src/vendor/README.md` (test S6 fails otherwise) → use the global from app code → make sure it
 does not fetch anything, write to disk or inject workbook text as HTML → `node build.mjs && node tests/run.cjs` and

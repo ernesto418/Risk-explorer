@@ -177,7 +177,7 @@ VIEWS.connections = function () {
     const q = document.getElementById('flow-q');
     if (q) { if (q.value && !/\s$/.test(q.value)) q.value += ' '; q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   };
-  const api = { setFocus, redraw: () => { drawControls(); draw(); }, controls: () => drawControls(), baseRisks, openSearch, dom: () => ui.dom, evalFocus: (ast) => evalFocus(ast, baseRisks(), ui.dom) };
+  const api = { setFocus, getFocus: () => ui.focus, redraw: () => { drawControls(); draw(); }, controls: () => drawControls(), baseRisks, openSearch, dom: () => ui.dom, evalFocus: (ast) => evalFocus(ast, baseRisks(), ui.dom) };
 
   const draw = () => {
     if (cleanup) { cleanup(); cleanup = null; }

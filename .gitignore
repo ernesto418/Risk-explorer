@@ -10,3 +10,7 @@ __pycache__/
 baselines/
 change-logs/
 ~$*
+
+# build folders of tools/vendor-minilisa.mjs and of the tests (engine binary from npm)
+tools/.vendor-build/
+tests/.cache/

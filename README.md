@@ -9,7 +9,7 @@ between sheets, and shows everything in views that Excel cannot provide. Write m
 
 - **100 % local**: one HTML file, no server, nothing loaded from the internet at runtime. Third-party libraries are
   allowed, but only inlined into that HTML at build time (`src/vendor/`). The page's Content-Security-Policy makes the
-  browser refuse every network request.
+  browser refuse every network request. The optional MiniLisa search model is read from a folder on your computer.
 - **Read-only by default**: nothing is written unless write mode is switched on and the change is confirmed.
 - **English UI**.
 
@@ -58,8 +58,8 @@ everywhere else.
 Overview · Risk matrix (risks or threats per cell; before, after, side by side, movement) · Risks · Threats (coverage of
 the 47 elementary threats) · Mitigations (items and groups) · Assumptions · Components (exposure map) · Connections
 (linked columns with hover tracing and a search: click = AND, Ctrl+click = OR, double-click = details, logical
-search, content filters and an optional point of view, *Dominance* — see below) · Linker helper (*in development*, see
-below) · History (baselines and change logs) · Errors & warnings (format errors,
+search, content filters and an optional point of view, *Dominance* — see below) · Linker helper (*in development*, with
+the MiniLisa search, see below) · Workspaces (reopen your files with one click) · History (baselines and change logs) · Errors & warnings (format errors,
 consistency errors, warnings, each with sheet, cell and line). Every module can be exported to a new Excel file.
 
 ## Searching in Connections
@@ -104,19 +104,47 @@ consistency errors, warnings, each with sheet, cell and line). Every module can 
 ## Linker helper (in development)
 
 A first version of a page to compare two objects before linking them. Choose the object type of the **left** and the
-**right** column (by default risks and mitigation items) and filter each list by ID or text. An object opened from the
-left column shows its details in a window on the **left**, one from the right column in a window on the **right**, so
-two details are open at the same time; links inside a window (threat, items, risks…) open in the same window, with a
-back button. As in Connections, the object open in a window is outlined in its list, and the objects of the other list
-that are linked to it are highlighted (the same highlight as the linked objects when you hover an object in
-Connections; linked = through the risks, and items ↔ groups by the groups’ “RMI ID” cells). The bar above the columns shows both objects and how they are linked in the workbook (e.g. “R.API.1 lists
-RMI-009 in its “RMI ID” cell (line 1)” or “Not linked”).
+**right** column (by default risks and mitigation items). An object opened from the left column shows its details in a
+window on the **left**, one from the right column in a window on the **right**, so two details are open at the same
+time; links inside a window (threat, items, risks…) open in the same window, with a back button. As in Connections, the
+object open in a window is outlined in its list, and the objects of the other list that are linked to it are
+highlighted (the same highlight as the linked objects when you hover an object in Connections; linked = through the
+risks, and items ↔ groups by the groups’ “RMI ID” cells). The bar above the columns shows both objects and how they are
+linked in the workbook (e.g. “R.API.1 lists RMI-009 in its “RMI ID” cell (line 1)” or “Not linked”).
+
+Each column finds its objects in two optional steps:
+
+1. **Filter**, as in Connections: *Content filter* (it opens directly on the attributes of the column’s type), the
+   column’s *Filters* library, and the logical search box (AND, OR, NOT, brackets, `@name`, IDs of the column’s type).
+   The fields always come from the column’s type: in a risk column, `RMI-003` alone is refused with a hint — use the
+   content filter **Any attribute contains RMI-003**, which finds the risks whose “RMI ID” cell lists it. The library is
+   the same as in Connections; a column shows only the entries of its type.
+2. **MiniLisa**: type words or a question, or click **Similar to …** to search with the text of the object open in the
+   other window. MiniLisa searches **only among the objects the filter keeps** — the others are skipped while scoring,
+   not filtered out afterwards — and lists them by relevance (#1, #2…; *W* = found by words, *M* = by meaning), at most
+   40.
+
+**MiniLisa** ([github.com/ernesto418/MiniLisa](https://github.com/ernesto418/MiniLisa)) always searches by keywords
+(BM25). For the **meaning-based search**, click **Load models folder…** and choose MiniLisa’s `modelos` folder (with
+`busqueda/` and `runtime/`, as built by MiniLisa). The folder is only read. The engine
+(`ort-wasm-simd-threaded.asyncify.wasm`) and the model (`model_quantized.onnx`, multilingual-e5-small) are used only if
+they are exactly the tested versions (SHA-256); any other file is refused. The vectors are computed in this tab after
+loading (a progress bar shows it) and are not stored.
 
 - **Linking does not work yet.** The **Link** button only explains that linking needs to write to the workbook and
   that the write version of the app is in development; nothing is changed.
-- **The search engine is not included yet.** [MiniLisa](https://github.com/ernesto418/MiniLisa) (keyword and
-  meaning-based search that runs in the browser) will help to find the objects to link; for now there is a plain text
-  filter only.
+
+## Workspaces (Chrome / Edge)
+
+A workspace remembers the files you work with — the risk analysis workbook and the MiniLisa models folder — so you can
+open them again with one click: on the start screen (**Recent workspaces**) or on the **Workspaces** page.
+
+- **Save as new workspace…** (Workspaces page) keeps the workbook open now and the models folder, if loaded. Open the
+  workbook with **Open…** or drop it on the page, so the browser can open it again later.
+- **Open** asks the browser for permission to read the files again, opens the workbook and loads the models folder.
+- **Update** (with confirmation) keeps the files open now instead; **Rename** and **Delete** (the files are not touched).
+- Only the names and the browser’s access to the files are kept, in this browser — never their content or other
+  settings. A moved or renamed file is not found again.
 
 ## Write mode (optional)
 
@@ -137,15 +165,17 @@ node build.mjs
 ```
 
 Builds `dist/risk-register-explorer.html` from `src/`. External libraries or code may be used if they are stored in
-`src/vendor/` (browser build, pinned version, license and hash recorded in `src/vendor/README.md`); the build inlines
-them, so the downloaded HTML still works 100 % offline. Never reference a CDN or any URL at runtime. Tests:
+`src/vendor/` (browser build or a bundle made by a script in `tools/`, pinned version, license and hash recorded in
+`src/vendor/README.md`); the build inlines them, so the downloaded HTML still works 100 % offline. Never reference a CDN
+or any URL at runtime. The vendored MiniLisa code is rebuilt with `node tools/vendor-minilisa.mjs <MiniLisa checkout>`. Tests:
 
 ```bash
 node tests/run.cjs
 ```
 
 Needs Node 18+, Playwright with Chromium, Python 3 with openpyxl (and LibreOffice only to regenerate fixtures with
-`python3 tests/make_fixtures.py`). See `tests/TEST_PLAN.md`.
+`python3 tests/make_fixtures.py`). The MiniLisa tests use a fictional tiny model (`python3 tests/make_model_fixture.py`)
+and fetch the real engine once from npm into `tests/.cache/`. See `tests/TEST_PLAN.md`.
 
 **Before changing code read [`CLAUDE.md`](CLAUDE.md) and the relevant sections of [`ARCHITECTURE.md`](ARCHITECTURE.md).**
 

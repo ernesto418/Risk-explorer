@@ -515,3 +515,34 @@ button.focus-op:hover { border-color: currentColor; }
   .lk-half { flex-direction: column; align-items: stretch; } .lk-half-left { flex-direction: column-reverse; }
   .lk-col, .lk-half.has-det .lk-col, .lk-det-host { flex: none; min-width: 0; } .lk-det { position: static; max-height: none; }
 }
+/* linker helper: column filter (Connections pieces in a narrow column), MiniLisa row, ranked results, MiniLisa card */
+.lk-ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .lk-ctl:empty { display: none; }
+.lk-tools { display: flex; gap: 6px; flex-wrap: wrap; } .lk-ctl .qmini { height: 30px; }
+.lk-ctl .focusbar { flex-wrap: wrap; padding: 6px 8px; } .lk-ctl .focusbar .ctl-l { display: none; } .lk-ctl .focus-tools { margin-left: auto; padding-left: 6px; }
+.lk-ctl .qrow { flex-wrap: wrap; } .lk-ctl .qbox { flex: 1 1 100%; min-width: 0; } .lk-ctl .qstatus { flex-wrap: wrap; }
+.lk-lq { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .lk-lisa-q { flex: 1 1 170px; min-width: 0; } .lk-lisa-q .ico { color: var(--accent); }
+.lk-sim { max-width: 100%; overflow: hidden; } .lk-sim .ico { color: var(--accent); }
+.lk-simchip { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 3px 4px 3px 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); font-size: 12.5px; }
+.lk-simchip > .ico { color: var(--accent); }
+.lk-found { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); padding: 2px 2px 4px; } .lk-found .ico { color: var(--accent); }
+.lk-rank { font: 650 10.5px/1 var(--mono); color: var(--accent); flex: none; min-width: 22px; }
+.lk-why { display: inline-flex; gap: 2px; flex: none; } .lk-why b { font: 650 9.5px/1 var(--mono); padding: 2px 3px; border-radius: 4px; background: var(--surface-2); color: var(--text-2); }
+.lk-lisa { padding: 9px 14px; display: flex; flex-direction: column; gap: 5px; }
+.lk-lisa-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .lk-lisa-h > .ico { color: var(--accent); }
+.lk-lisa-s { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; } .lk-lisa-s > .ico { color: var(--low); } .lk-lisa-s[data-status="error"] > .ico { color: var(--i-consistency); }
+.lk-lisa-s progress { width: 160px; height: 8px; } .lk-err { color: color-mix(in srgb, var(--i-consistency) 80%, var(--text)); }
+.lk-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--border-2); border-top-color: var(--accent); animation: lk-spin .8s linear infinite; flex: none; }
+@keyframes lk-spin { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .lk-spin { animation: none; } }
+.libp-for { font-weight: 500; color: var(--muted); font-size: 13px; } .fb-fixed { display: flex; align-items: center; gap: 6px; font-size: 13px; } .fb-fixed .ico { color: var(--accent); }
+
+/* ---------- workspaces ---------- */
+.ws-recent:empty { display: none; } .ws-recent { display: flex; flex-direction: column; gap: 6px; }
+.ws-title { display: flex; align-items: center; gap: 7px; font-size: 14px; } .ws-title .ico { color: var(--accent); }
+.ws-list { display: flex; flex-direction: column; gap: 6px; }
+.ws-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.ws-row.cur { border-color: var(--accent); } .ws-ico { color: var(--accent); flex: none; }
+.ws-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .ws-name { display: flex; align-items: center; gap: 8px; }
+.ws-files { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); } .ws-files > span { display: inline-flex; align-items: center; gap: 4px; } .ws-files .ico { color: var(--muted); }
+.ws-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.ws-cur .fields { padding: 4px 16px; } .ws-cur-act { display: flex; gap: 8px; padding: 6px 16px 14px; flex-wrap: wrap; }
+.ws-body { display: flex; flex-direction: column; gap: 14px; }

@@ -5,8 +5,12 @@
  * the library of content filters and saved searches, the click-by-click content
  * filter builder (object → generic card → attribute → condition) and the
  * download / load of the library as a JSON file. Logic: 05q-query.js.
- * `api` (from VIEWS.connections): setFocus(expr, {cols, refocus}), redraw(), controls(), baseRisks(), openSearch(),
+ * `api` (from VIEWS.connections): setFocus(expr, {cols, refocus}), getFocus(), redraw(), controls(), baseRisks(), openSearch(),
  * dom() (the dominant column or null), evalFocus(ast) (the search evaluated as the view does, Dominance included).
+ * The Linker helper columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
+ * IDs, default “flow”), type() (the only object type of the column: the filter builder skips the object step, suggestions
+ * and the library offer only that type), check(ast) (message when the search uses another type), usable(entry),
+ * countText(result), help: false, showLib().
  * ------------------------------------------------------------------------- */
 
 ICONS.filter = ['M2.2 3h11.6L9.4 8.4v4.4l-2.8-1.4v-3z'];
@@ -30,23 +34,23 @@ function flowToolButtons(ui, api) {
 }
 /** The search as one line of text (also when it was built by clicks); “…” when it does not fit. A click opens the editor. */
 function flowSearchMini(ui, api) {
-  const text = exprToText(ui.focus);
-  return h('button.qmini' + (ui.qOpen ? '.on' : ''), { type: 'button', id: 'flow-q-mini', 'aria-expanded': String(!!ui.qOpen), 'aria-controls': 'flow-q',
+  const text = exprToText(ui.focus), idp = api.idp || 'flow';
+  return h('button.qmini' + (ui.qOpen ? '.on' : ''), { type: 'button', id: idp + '-q-mini', 'aria-expanded': String(!!ui.qOpen), 'aria-controls': idp + '-q',
     tip: ui.qOpen ? null : (text ? text + '\n\n' : '') + 'Click to ' + (text ? 'edit the' : 'write a') + ' logical search: IDs and names with AND, OR, NOT, ( ) and @filters',
     onclick: () => api.openSearch() },
-  icon('logic', 14), h('span.qmini-t' + (text ? '' : '.ph'), text || 'Logical search…'), ui.qOpen ? h('span.qmini-k', 'editing') : null);
+  icon('logic', 14), h('span.qmini-t' + (text ? '' : '.ph'), text || api.placeholder || 'Logical search…'), ui.qOpen ? h('span.qmini-k', 'editing') : null);
 }
 
 /* ---- the logical search editor: opened by the compact box, shown below the “Focused on” bar ------------------------ */
 function flowSearchRow(ui, api) {
-  const applied = exprToText(ui.focus);
-  const inp = h('input', { type: 'text', id: 'flow-q', value: ui.draft != null ? ui.draft : applied, autocomplete: 'off', spellcheck: 'false',
-    'aria-label': 'Logical search', 'aria-autocomplete': 'list', 'aria-controls': 'flow-q-sug',
-    placeholder: 'Logical search — type an ID or a name, combine with AND, OR, NOT, ( ) and @filters' });
-  const sug = h('div.qsug', { id: 'flow-q-sug', role: 'listbox', hidden: true });
-  const status = h('div.qstatus', { id: 'flow-q-status' });
+  const applied = exprToText(ui.focus), idp = api.idp || 'flow', only = api.type ? api.type() : null, usable = api.usable || (() => true);
+  const inp = h('input', { type: 'text', id: idp + '-q', value: ui.draft != null ? ui.draft : applied, autocomplete: 'off', spellcheck: 'false',
+    'aria-label': 'Logical search', 'aria-autocomplete': 'list', 'aria-controls': idp + '-q-sug',
+    placeholder: only ? 'Filter — ' + TYPES[only].plural.toLowerCase() + ' by @filters or IDs, with AND, OR, NOT, ( )' : 'Logical search — type an ID or a name, combine with AND, OR, NOT, ( ) and @filters' });
+  const sug = h('div.qsug', { id: idp + '-q-sug', role: 'listbox', hidden: true });
+  const status = h('div.qstatus', { id: idp + '-q-status' });
   const box = h('div.qbox', h('label.searchbox.qinput', icon('logic', 14), inp), sug, status);
-  const applyBtn = h('button.btn.sm.primary', { type: 'button', id: 'flow-q-apply', tip: 'Apply the written search (Enter)', onclick: () => apply() }, 'Apply');
+  const applyBtn = h('button.btn.sm.primary', { type: 'button', id: idp + '-q-apply', tip: 'Apply the written search (Enter)', onclick: () => apply() }, 'Apply');
   let items = [], sel = 0, range = null;
 
   const active = () => box.classList.toggle('active', document.activeElement === inp || ui.draft != null);
@@ -61,6 +65,7 @@ function flowSearchRow(ui, api) {
     onmousedown: (e) => e.preventDefault(), onclick: () => insert(x) }, x)));
   const validate = () => {
     const s = inp.value, r = qParse(s), dirty = s.trim() !== applied.trim();
+    if (!r.err && r.ast && api.check) { const bad = api.check(r.ast); if (bad) r.err = { msg: bad, s: 0, e: s.length }; }
     box.classList.toggle('err', !!r.err); inp.setAttribute('aria-invalid', String(!!r.err));
     applyBtn.disabled = !!r.err;
     applyBtn.classList.toggle('pulse', dirty && !r.err);
@@ -73,7 +78,7 @@ function flowSearchRow(ui, api) {
     } else {
       /* Dominance on: the count is of objects of the dominant column (the search is evaluated on them) */
       const ev = api.evalFocus(r.ast), dom = api.dom(), nr = ev.hits.filter((x) => x.a.r).length, other = ev.hits.length - nr;
-      const n = dom ? plural(ev.hits.length, TYPES[dom].label.toLowerCase()) + ' (dominant column)' : plural(nr, 'risk') + (other ? ' + ' + plural(other, 'object') + ' without risks' : '');
+      const n = api.countText ? api.countText(ev) : dom ? plural(ev.hits.length, TYPES[dom].label.toLowerCase()) + ' (dominant column)' : plural(nr, 'risk') + (other ? ' + ' + plural(other, 'object') + ' without risks' : '');
       status.className = 'qstatus ' + (ev.error ? 'err' : 'ok');
       fill(status, icon(ev.error ? 'warning' : 'check', 12), h('span.qmsg', ev.error ? ev.error : !ev.hits.length ? 'Nothing matches — an AND may be too strict' : n + ' match'),
         h('span.muted', 'reads as'), h('code.qreads', exprToText(r.ast)), dirty ? h('span.muted', '— Enter to apply') : null, palette());
@@ -113,6 +118,7 @@ function flowSearchRow(ui, api) {
     const k = text.toLowerCase().trim(), out = [];
     if (t.ref) {
       for (const it of searchLib.items) {
+        if (!usable(it)) continue;
         const n = it.name.toLowerCase(), sc = !k || n.startsWith(k) ? 0 : n.includes(k) ? 1 : -1;
         if (sc >= 0) out.push({ sc, ref: it, insert: '@' + qWord(it.name), label: '@' + it.name, title: it.kind === 'filter' ? filterDesc(it) : it.expr });
       }
@@ -120,7 +126,7 @@ function flowSearchRow(ui, api) {
     } else {
       if (!k) return closeSug();
       for (const [lab, list] of qNames()) for (const o of list) {
-        if (t.type && o.type !== t.type) continue;
+        if ((t.type && o.type !== t.type) || (only && o.type !== only)) continue;
         const ti2 = objTitle(o);
         let sc = lab.startsWith(k) ? 0 : lab.includes(k) ? 1 : -1;
         if (sc < 0 && k.length >= 3 && ti2 && ti2.toLowerCase().includes(k)) sc = 2;
@@ -150,12 +156,13 @@ function flowSearchRow(ui, api) {
   const changed = () => { ui.draft = inp.value.trim() === applied.trim() ? null : inp.value; active(); later(); suggest(); };
   const apply = () => {
     const r = qParse(inp.value);
+    if (!r.err && r.ast && api.check) { const bad = api.check(r.ast); if (bad) r.err = { msg: bad, s: 0, e: inp.value.length }; }
     if (r.err) { validate(); inp.focus(); inp.setSelectionRange(r.err.s, Math.max(r.err.s, r.err.e)); return; }
     closeSug(); ui.qOpen = false;
     api.setFocus(r.ast, { cols: true, refocus: true });
   };
   /* closes the editor; unapplied text is dropped */
-  const close = () => { closeSug(); ui.draft = null; ui.qOpen = false; api.controls(); const m = document.getElementById('flow-q-mini'); if (m) m.focus(); };
+  const close = () => { closeSug(); ui.draft = null; ui.qOpen = false; api.controls(); const m = document.getElementById(idp + '-q-mini'); if (m) m.focus(); };
   let row = null;
   inp.addEventListener('input', changed);
   inp.addEventListener('focus', () => { active(); validate(); });
@@ -181,9 +188,9 @@ function flowSearchRow(ui, api) {
     }
   });
   if (ui.draft != null) { active(); validate(); }
-  row = h('div.ctl.qrow', { id: 'flow-q-row' }, box, applyBtn,
-    h('button.icon-btn', { type: 'button', id: 'flow-q-help', tip: 'How the logical search works, with examples from this workbook', onclick: () => searchHelp(api) }, icon('info', 16)),
-    h('button.icon-btn', { type: 'button', id: 'flow-q-close', tip: 'Close the editor without applying (Esc)', onclick: close }, icon('close', 14)));
+  row = h('div.ctl.qrow', { id: idp + '-q-row' }, box, applyBtn,
+    api.help === false ? null : h('button.icon-btn', { type: 'button', id: idp + '-q-help', tip: 'How the logical search works, with examples from this workbook', onclick: () => searchHelp(api) }, icon('info', 16)),
+    h('button.icon-btn', { type: 'button', id: idp + '-q-close', tip: 'Close the editor without applying (Esc)', onclick: close }, icon('close', 14)));
   return row;
 }
 
@@ -216,13 +223,14 @@ function flowFocusBar(ui, api) {
   };
   return h('div.ctl.focusbar', h('span.ctl-l', 'Focused on'), h('span.focus-expr', render(root, [], false)),
     h('span.focus-tools',
-      h('button.btn.ghost.sm', { type: 'button', id: 'flow-save', tip: 'Save this search in the library, to reuse it as @name or to combine it with others', onclick: () => searchDialog(null, exprToText(root), api) }, icon('bookmark', 12), 'Save search'),
+      h('button.btn.ghost.sm', { type: 'button', id: (api.idp || 'flow') + '-save', tip: 'Save this search in the library, to reuse it as @name or to combine it with others', onclick: () => searchDialog(null, exprToText(root), api) }, icon('bookmark', 12), 'Save search'),
       h('button.btn.ghost.sm', { type: 'button', onclick: () => { ui.pending = []; api.setFocus(null); } }, icon('close', 12), 'Show everything')));
 }
 
 /* ---- library panel ------------------------------------------------------------------------------------------ */
 function flowLibrary(ui, api) {
-  const filters = searchLib.items.filter((x) => x.kind === 'filter'), searches = searchLib.items.filter((x) => x.kind === 'search');
+  const usable = api.usable || (() => true), pre = api.idp ? api.idp + '-' : '', hiddenN = searchLib.items.filter((x) => !usable(x)).length;
+  const filters = searchLib.items.filter((x) => x.kind === 'filter' && usable(x)), searches = searchLib.items.filter((x) => x.kind === 'search' && usable(x));
   const adders = (it) => [['and', 'AND', 'Add to the search with AND (both must hold)'], ['or', 'OR', 'Add to the search with OR (either may hold)'], ['andnot', 'AND NOT', 'Exclude: add to the search with AND NOT']]
     .map(([op, label, tip]) => h('button.btn.sm.lib-op.op-' + op, { type: 'button', tip, data: { op }, onclick: () => api.setFocus(exprAdd(ui.focus, QX.ref(it.name), op), { cols: true }) }, label));
   const tools = (it) => [h('button.icon-btn.sm', { type: 'button', tip: 'Edit', data: { act: 'edit' }, onclick: () => (it.kind === 'filter' ? filterDialog(it, api) : searchDialog(it, it.expr, api)) }, icon('edit', 13)),
@@ -246,26 +254,33 @@ function flowLibrary(ui, api) {
       h('code.lib-desc', { tip: s.expr }, s.expr), bad ? h('span.tag.bad', { tip: bad }, 'cannot be used here') : null,
       h('span.lib-act', h('button.btn.sm', { type: 'button', data: { op: 'show' }, tip: 'Show this search (it replaces the current one; you can then change it)', onclick: () => { if (bad) toast('@' + s.name + ': ' + bad, 'error'); else api.setFocus(r.ast, { cols: true }); } }, 'Show'), adders(s), tools(s)));
   };
-  const file = h('input', { type: 'file', id: 'lib-file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) libLoad(f, api); } });
-  return h('section.card.libp', { id: 'flow-lib' },
-    h('header.libp-h', h('h3', icon('filter', 14), 'Filters & saved searches'),
+  const file = h('input', { type: 'file', id: pre + 'lib-file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) libLoad(f, api); } });
+  return h('section.card.libp', { id: (api.idp || 'flow') + '-lib' },
+    h('header.libp-h', h('h3', icon('filter', 14), 'Filters & saved searches', api.libTitle ? h('span.libp-for', api.libTitle()) : null),
+      hiddenN ? h('span.tag', { tip: 'Filters and saved searches of other object types cannot be used in this column' }, plural(hiddenN, 'entry', 'entries') + ' of other types not shown') : null,
       h('span.muted.small', 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.'),
       h('span.libp-tools',
         searchLib.dirty && searchLib.items.length ? h('span.tag.pending', { tip: 'Filters or searches changed since the library was last downloaded or loaded. They are lost when this tab is closed.' }, 'not downloaded') : null,
         h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), 'Download library'),
-        h('button.btn.sm', { type: 'button', id: 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), 'Load library…'), file,
+        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), 'Load library…'), file,
         h('button.icon-btn.sm', { type: 'button', tip: 'Close', onclick: () => { ui.libOpen = false; api.controls(); } }, icon('close', 12)))),
     h('div.lib-sec', h('div.lib-sec-h', icon('filter', 12), 'Content filters', h('span.count', filters.length), h('button.btn.ghost.sm', { type: 'button', onclick: () => filterDialog(null, api) }, icon('plus', 12), 'New content filter')),
       filters.length ? filters.map(fRow) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
       searches.length ? searches.map(sRow) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
+/** Every search shown in the app (Connections and the two Linker helper columns), to rename or drop a library entry in all of them. */
+function searchFocuses() {
+  const lk = state.ui.linker.flt;
+  return [{ get: () => state.ui.flow.focus, set: (x) => { state.ui.flow.focus = x || null; } }]
+    .concat(['L', 'R'].map((k) => ({ get: () => lk[k].focus, set: (x) => { lk[k].focus = x || null; } })));
+}
 function libPut(prev, item) {
   if (prev && searchLib.items.includes(prev)) {
     searchLib.items[searchLib.items.indexOf(prev)] = item;
     if (prev.name !== item.name) {
       for (const s of searchLib.items) if (s.kind === 'search') s.expr = qRenameRef(s.expr, prev.name, item.name);
-      state.ui.flow.focus = exprRenameRef(state.ui.flow.focus, prev.name, item.name);
+      for (const f of searchFocuses()) f.set(exprRenameRef(f.get(), prev.name, item.name));
     }
   } else searchLib.items.push(item);
   searchLib.dirty = true;
@@ -275,9 +290,10 @@ function libDelete(it, api) {
   if (users.length) { toast('@' + it.name + ' is used by ' + users.map((x) => '@' + x.name).join(', ') + '. Edit or delete ' + (users.length > 1 ? 'those searches' : 'that search') + ' first.', 'error'); return; }
   confirmDialog('Delete @' + it.name + '?', it.kind === 'filter' ? filterDesc(it) : it.expr, 'Delete', () => {
     searchLib.items = searchLib.items.filter((x) => x !== it); searchLib.dirty = true;
-    const ui = state.ui.flow, f2 = exprDropRef(ui.focus, it.name), inFocus = exprToText(f2) !== exprToText(ui.focus);
-    if (inFocus) api.setFocus(f2); else api.controls();
-    toast('Deleted @' + it.name + (inFocus ? ' and removed it from the current search.' : '.'));
+    let inFocus = false; // drop it from every search that is shown (Connections and the Linker helper columns)
+    for (const f of searchFocuses()) { const cur = f.get(), f2 = exprDropRef(cur, it.name); if (exprToText(f2) !== exprToText(cur)) { f.set(f2); inFocus = true; } }
+    api.redraw();
+    toast('Deleted @' + it.name + (inFocus ? ' and removed it from the searches that used it.' : '.'));
   });
 }
 function confirmDialog(title, text, okLabel, onOk) {
@@ -322,7 +338,7 @@ async function libLoad(file, api) {
       const old = libGet(it.name);
       if (old) { searchLib.items[searchLib.items.indexOf(old)] = it; replaced++; } else { searchLib.items.push(it); added++; }
     }
-    searchLib.dirty = false; state.ui.flow.libOpen = true; api.redraw();
+    searchLib.dirty = false; if (api.showLib) api.showLib(); else state.ui.flow.libOpen = true; api.redraw();
     toast('Library “' + file.name + '” loaded: ' + added + ' added, ' + replaced + ' replaced' + (skipped ? ', ' + skipped + ' invalid entries skipped' : '') + '.');
   } catch (e) { toast('The library could not be loaded: ' + e.message + '.', 'error'); }
 }
@@ -340,7 +356,9 @@ function qSnippet(o, fd, rx) {
   return truncate(objTitle(o) || fieldValues(o, fd)[0] || '', 120);
 }
 function filterDialog(prev, api) {
-  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: null, field: null, op: 'contains', text: '', whole: false };
+  /* a Linker helper column fixes the object type: the builder starts at the attribute card of that type */
+  const fixed = api && api.type ? api.type() : null;
+  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: fixed, field: null, op: 'contains', text: '', whole: false };
   let name = prev ? prev.name : '', named = !!prev;
   const types = h('div.fb-types', { role: 'group', 'aria-label': 'Object type' }), card = h('div.fb-card'), cond = h('div.fb-cond'), prevBox = h('div.fb-prev', { 'aria-live': 'polite' });
   const word = h('input', { type: 'text', id: 'fb-word', placeholder: 'word or phrase…', value: st.text, spellcheck: 'false', autocomplete: 'off',
@@ -350,7 +368,7 @@ function filterDialog(prev, api) {
   const nameErr = h('div.form-err', { id: 'fb-err' });
   const saveBtn = h('button.btn.primary', { type: 'button', id: 'fb-save', onclick: () => save(false) }, prev ? 'Save changes' : 'Save filter');
   const saveAdd = prev ? null : h('button.btn', { type: 'button', id: 'fb-save-add', tip: 'Save the filter and add it to the current search with AND', onclick: () => save(true) }, icon('plus', 13), 'Save and add to search');
-  const steps = [1, 2, 3].map((n) => h('div.fb-step', h('span.fb-n', String(n)), ['Object — what do you want to find?', 'Attribute — click it in the card', 'Condition'][n - 1]));
+  const steps = [1, 2, 3].map((n) => h('div.fb-step', h('span.fb-n', String(fixed ? n - 1 : n)), ['Object — what do you want to find?', 'Attribute — click it in the card', 'Condition'][n - 1]));
   const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()));
   const cur = () => ({ type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
   const autoName = () => {
@@ -418,12 +436,12 @@ function filterDialog(prev, api) {
     const item = { kind: 'filter', name: name.trim(), ...cur() };
     libPut(prev, item);
     d.close();
-    if (andAdd) api.setFocus(exprAdd(state.ui.flow.focus, QX.ref(item.name), 'and'), { cols: true }); else api.redraw();
+    if (andAdd) api.setFocus(exprAdd(api.getFocus(), QX.ref(item.name), 'and'), { cols: true }); else api.redraw();
     toast('Content filter @' + item.name + ' saved: ' + filterDesc(item) + ' — ' + plural(filterSet(item).size, 'match', 'matches') + '.');
   };
   const body = h('div.fb',
     h('p.muted.small', 'A content filter finds objects by what one attribute contains or does not contain. Use it in the search as @name and combine it with objects, other filters and saved searches.'),
-    steps[0], types,
+    fixed ? h('p.fb-fixed', { id: 'fb-fixed' }, icon(TYPES[fixed].icon, 14), 'Object: ', h('b', TYPES[fixed].plural), h('span.muted', ' — always the type of the column')) : [steps[0], types],
     h('div.fb-main', h('div.fb-col', steps[1], card), h('div.fb-col', steps[2], cond)),
     h('div.fb-footer', h('div.fb-foot', h('label.fieldbox', h('span', 'Name — written @name in the search'), nameInp), h('div.dialog-actions', h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel'), saveAdd, saveBtn)), nameErr));
   const d = openDialog(prev ? 'Edit content filter @' + prev.name : 'New content filter', body, 'xwide');
