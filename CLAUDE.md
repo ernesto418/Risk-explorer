@@ -19,8 +19,11 @@ mode edits — a BSI 200-3 cybersecurity risk analysis kept in an Excel workbook
   Large binaries (the WebAssembly engine and the model of MiniLisa) are **not** vendored: they are read from the models
   folder the user chooses, read only, and used only if their SHA-256 equals the pin in `src/js/05l-lisa.js`.
 - **Nothing is modified by mistake.** Disk writes only through `safeWrite` / `safeAppendLog` / `writeWorkbookFile`
-  (which call `rawWrite`) in `src/js/07w-write.js`. Never add another write path, delete API or overwrite of existing
-  baselines/logs. Workbook edits must go through the `ChangeSet` pipeline in `07z-edit.js` (preview → verify → write).
+  (which call `rawWrite`) in `src/js/07w-write.js`, and only into `Risk Explorer save data/` of a folder the user picks
+  (baselines/ and change-logs/ only in write mode; the search index and README.txt also in read-only mode, never the
+  workbook). The only deletion is `safeDelete`, which accepts only kinds listed as deletable — today only the search
+  index. Never add another write or delete path, another deletable kind (without the owner), or an overwrite of
+  existing files. Workbook edits must go through the `ChangeSet` pipeline in `07z-edit.js` (preview → verify → write).
 - **Browser storage**: only the theme (localStorage) and the workspaces the user saves explicitly (IndexedDB, written only
   in `wsWrite` of `07s-workspaces.js`: names + read-only handles of the workbook and the models folder, nothing else).
   Workbook content, filters and the search index never go into browser storage (test S7).

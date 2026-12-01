@@ -205,7 +205,7 @@ function welcome() {
         h('span.drop-ico', icon('folder', 26)), h('b', 'Choose the workbook…'), h('span', 'or drop the .xlsx file anywhere on this page')),
       h('ul.promises',
         h('li', icon('offline', 16), h('div', h('b', '100% local'), h('span', 'No server, no downloads, no fonts or scripts from the internet. Network access is blocked by the page’s own security policy.'))),
-        h('li', icon('eye', 16), h('div', h('b', 'Read-only by default'), h('span', 'The workbook is only read and never modified. Nothing is saved unless you turn on the optional write mode, which only adds baseline copies and change logs to a folder you choose.'))),
+        h('li', icon('eye', 16), h('div', h('b', 'Read-only by default'), h('span', 'The workbook is only read and never modified. The tool saves files only into “Risk Explorer save data” in a folder you choose: the search index, if you ask for it, and with the optional write mode baseline copies and change logs.'))),
         h('li', icon('lock', 16), h('div', h('b', 'Stays in memory'), h('span', 'The data lives in this browser tab only and is gone when you close it. A workspace you save keeps only the browser’s access to its files (Chrome / Edge), never their content.')))),
       wsRecent(),
       h('details.expect', h('summary', icon('chevron', 12), 'Expected workbook layout'),

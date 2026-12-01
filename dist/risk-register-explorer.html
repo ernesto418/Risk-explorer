@@ -10,7 +10,7 @@
   'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
   MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WkDLZg13KloOWqAgUM+Hf2C9qn7baaIvLO1eiUbv8H4=' 'wasm-unsafe-eval'; style-src 'sha256-L7uO/EBslVXHrtolP2OnnrGj7E8feAZK28+01pA3FaQ='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4ngZT+PYv28AJhWnGqJUvqdROqlZMn3m+udsfpDMrgE=' 'wasm-unsafe-eval'; style-src 'sha256-TQ1Z29zl08SSUZBt5UMTbNo+jkWrNkQohfzAYZP/4kc='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>
@@ -566,6 +566,8 @@ button.focus-op:hover { border-color: currentColor; }
 .ws-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .ws-cur .fields { padding: 4px 16px; } .ws-cur-act { display: flex; gap: 8px; padding: 6px 16px 14px; flex-wrap: wrap; }
 .ws-body { display: flex; flex-direction: column; gap: 14px; }
+.lk-idx { border-top: 1px dashed var(--border); padding-top: 5px; } .lk-idx > .ico { color: var(--low); } .lk-idx .lk-err { display: inline-flex; align-items: center; gap: 4px; }
+code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -1726,7 +1728,7 @@ const state = {
     issues: { cats: new Set(), q: '', by: 'type' },
     /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
        type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
-    linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false,
+    linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
       flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
       lq: { L: { text: '', sim: null }, R: { text: '', sim: null } } },
   },
@@ -2165,7 +2167,12 @@ function applyRiskFilter(risks, f) {
  * The model runs on Transformers.js + ONNX Runtime Web (vendored, globalThis.RRETransformers; the engine's JavaScript is
  * inside the vendored file). Its WebAssembly binary and the model files are read from the models folder the user
  * chooses (read only, MiniLisa's layout) and accepted only if their SHA-256 is the pinned one; anything else is refused.
- * Nothing is written anywhere: the index and the vectors live in memory and are rebuilt for each workbook.
+ * Saved index: when the user chose the workbook's folder (07w-write.js, chooseSaveFolder) — also in read-only mode —
+ * the vectors are kept in “Risk Explorer save data/<workbook>.<time>.rre-index.json” (safeWrite) with the SHA-256 of
+ * the workbook and of the model and a hash of every object's text. On loading, vectors of unchanged texts are reused;
+ * changed objects keep their previous vector until the new one is computed; then the new index is saved and the older
+ * ones are deleted (safeDelete; retried when another program holds them). Only the newest index of a workbook is kept.
+ * A saved index is untrusted data: it is used only if format, model, dimensions and every vector check out.
  * ------------------------------------------------------------------------- */
 
 /* the files of MiniLisa's models folder (dist/modelos: busqueda/ and runtime/) that the search needs */
@@ -2175,10 +2182,11 @@ const LISA_NEED = ['onnx', 'tokenizer', 'tokenizerConfig', 'config', 'wasm'];
    runtime folder) and multilingual-e5-small ONNX int8 as tested by MiniLisa (its THIRD_PARTY_NOTICES.md) */
 const ENGINE_VERSION = '1.31.0-dev.20260914-8d85527a0', ENGINE_SHA256 = ['49871f5a4409519797e127440868a6d1923339d9185907f301a5b2a1d90af082'];
 const MODEL_SHA256 = ['f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193'];
-const LISA_LIMIT = 40, LISA_BATCH = 8;
+const LISA_LIMIT = 40, LISA_BATCH = 8, LISA_INDEX_FORMAT = 'risk-register-explorer/search-index', LISA_INDEX_MAX = 64e6;
 const lisa = {
   M: null, docs: [], kw: null, // index of the current workbook: docs[i] = { o, text }
   status: 'off', msg: '', done: 0, dir: null, dirName: '', model: null, tok: null, dims: 0, vecs: null, has: null, gen: 0, load: 0, queue: Promise.resolve(),
+  modelSha: '', hashes: null, reused: 0, computed: 0, saved: null, idxNote: '', // saved index: what was reused / computed, the file kept
   listeners: new Set(),
 };
 function lisaNotify() { for (const f of [...lisa.listeners]) f(); }
@@ -2228,6 +2236,7 @@ async function lisaLoadDir(dir) {
   if (found.missing.length) return lisaFail('The folder “' + dir.name + '” is not a MiniLisa models folder: ' + found.missing.join(', ') + ' not found. Choose MiniLisa’s “modelos” folder (with busqueda/ and runtime/).');
   const f = found.files, engine = await lisaHash(f.wasm), model = await lisaHash(f.onnx);
   if (!ENGINE_SHA256.includes(engine)) return lisaFail('Refused: ' + found.paths.wasm + ' is not the expected engine (ONNX Runtime Web 1.31.0-dev.20260914, as in MiniLisa built with Transformers.js 4.3.2). SHA-256 ' + engine.slice(0, 16) + '…. Nothing was loaded.');
+  lisa.modelSha = model;
   if (!MODEL_SHA256.includes(model)) return lisaFail('Refused: ' + found.paths.onnx + ' is not the tested version of the search model (multilingual-e5-small, ONNX int8). SHA-256 ' + model.slice(0, 16) + '…. Nothing was loaded.');
   if (load !== lisa.load) return false;
   lisa.status = 'loading'; lisa.msg = 'Loading the search model…'; lisaNotify();
@@ -2271,19 +2280,105 @@ function lisaEmbed(texts) {
   return p;
 }
 async function lisaEmbedAll() {
-  const gen = lisa.gen, docs = lisa.docs, n = docs.length;
-  lisa.vecs = new Float32Array(n * lisa.dims); lisa.has = new Uint8Array(n); lisa.done = 0;
+  const gen = lisa.gen, docs = lisa.docs, n = docs.length, D = lisa.dims;
+  lisa.vecs = new Float32Array(n * D); lisa.has = new Uint8Array(n); lisa.done = 0; lisa.reused = 0; lisa.computed = 0; lisa.saved = null; lisa.idxNote = '';
   lisa.status = 'indexing'; lisa.msg = ''; lisaNotify();
-  for (let i = 0; i < n; i += LISA_BATCH) {
+  const hashes = await Promise.all(docs.map((d) => sha256(new TextEncoder().encode('passage: ' + d.text))));
+  let prior = { name: null };
+  try { prior = await lisaReadIndex(); } catch (e) { prior = { name: null }; }
+  if (gen !== lisa.gen) return; // another workbook or model meanwhile
+  lisa.hashes = hashes;
+  /* the saved index: same text = same vector; a changed object keeps its previous vector until the new one is computed */
+  const todo = [];
+  docs.forEach((d, i) => {
+    const v = prior.byHash && prior.byHash.get(hashes[i]);
+    if (v) { lisa.vecs.set(v, i * D); lisa.has[i] = 1; lisa.reused++; return; }
+    const old = prior.byKey && prior.byKey.get(lisaKey(d.o));
+    if (old) { lisa.vecs.set(old, i * D); lisa.has[i] = 1; }
+    todo.push(i);
+  });
+  lisa.done = n - todo.length; lisaNotify();
+  for (let j = 0; j < todo.length; j += LISA_BATCH) {
+    const part = todo.slice(j, j + LISA_BATCH);
     let vs;
-    try { vs = await lisaEmbed(docs.slice(i, i + LISA_BATCH).map((d) => 'passage: ' + d.text)); } catch (e) { console.error(e); lisaFail('The search index could not be built: ' + (e && e.message ? e.message : e)); return; }
-    if (gen !== lisa.gen) return; // another workbook or model meanwhile
-    vs.forEach((v, j) => { lisa.vecs.set(v, (i + j) * lisa.dims); lisa.has[i + j] = 1; });
-    lisa.done = Math.min(n, i + LISA_BATCH);
+    try { vs = await lisaEmbed(part.map((i) => 'passage: ' + docs[i].text)); } catch (e) { console.error(e); lisaFail('The search index could not be built: ' + (e && e.message ? e.message : e)); return; }
+    if (gen !== lisa.gen) return;
+    vs.forEach((v, t) => { lisa.vecs.set(v, part[t] * D); lisa.has[part[t]] = 1; });
+    lisa.computed += part.length; lisa.done += part.length;
     lisaNotify();
     await new Promise((r) => setTimeout(r, 0));
   }
   lisa.status = 'ready'; lisaNotify();
+  await lisaPersist(prior);
+}
+
+/* ---- the saved index (in “Risk Explorer save data” of the folder chosen for it) ---------------------------------- */
+const lisaKey = (o) => o.type + ':' + (o.key || o.id);
+const lisaBase = () => (M.file.name.replace(/\.(xlsx|xlsm)$/i, '').replace(/[^\w .-]+/g, '_').slice(0, 80) || 'workbook');
+const lisaIndexRx = () => new RegExp('^' + lisaBase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.\\d{4}-\\d{2}-\\d{2}_\\d{6}-\\d{3}\\.rre-index\\.json$');
+function lisaEncode(v) { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function lisaDecode(s) {
+  try {
+    const bin = atob(s);
+    if (bin.length % 4) return null;
+    const b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    const v = new Float32Array(b.buffer);
+    for (const x of v) if (!Number.isFinite(x)) return null;
+    return v;
+  } catch (e) { return null; }
+}
+/** The index files of the open workbook in the save folder, oldest first (none when no folder was chosen). */
+async function lisaIndexFiles() {
+  const root = saveRoot('index');
+  if (!root || !M) return { top: null, names: [] };
+  let top;
+  try { top = await root.getDirectoryHandle(SAVE_DIR); } catch (e) { return { top: null, names: [] }; }
+  return { top, names: await listFiles(top, lisaIndexRx()) };
+}
+/** The newest saved index of this workbook made with the loaded model. Untrusted: checked field by field, else ignored. */
+async function lisaReadIndex() {
+  const { top, names } = await lisaIndexFiles();
+  for (const name of names.slice().reverse()) {
+    try {
+      const f = await (await top.getFileHandle(name)).getFile();
+      if (f.size > LISA_INDEX_MAX) continue;
+      const j = JSON.parse(await f.text());
+      if (!j || j.format !== LISA_INDEX_FORMAT || j.version !== 1 || !j.model || j.model.sha256 !== lisa.modelSha || j.model.dims !== lisa.dims
+        || !j.workbook || typeof j.workbook.sha256 !== 'string' || !Array.isArray(j.objects)) continue;
+      const byHash = new Map(), byKey = new Map();
+      for (const x of j.objects) {
+        if (!x || typeof x.k !== 'string' || typeof x.h !== 'string' || typeof x.v !== 'string') continue;
+        const v = lisaDecode(x.v);
+        if (!v || v.length !== lisa.dims) continue;
+        byHash.set(x.h, v); if (!byKey.has(x.k)) byKey.set(x.k, v);
+      }
+      return { name, workbookSha: j.workbook.sha256, byHash, byKey };
+    } catch (e) { /* not a valid index: ignored */ }
+  }
+  return { name: null };
+}
+/** Saves the index when a folder was chosen for it and the saved one is not up to date; then deletes the older ones
+    (only the newest index of a workbook is kept; one that another program holds is deleted on a later save). */
+async function lisaPersist(prior) {
+  if (!saveRoot('index') || lisa.status !== 'ready' || !M || lisa.M !== M || !lisa.hashes) return;
+  const gen = lisa.gen;
+  if (!prior) { try { prior = await lisaReadIndex(); } catch (e) { prior = { name: null }; } }
+  let keep = prior.name;
+  if (!(prior.name && prior.workbookSha === state.hash && lisa.computed === 0)) {
+    const now = new Date(), name = lisaBase() + '.' + stamp(now) + '-' + String(now.getMilliseconds()).padStart(3, '0') + '.rre-index.json';
+    const data = JSON.stringify({ format: LISA_INDEX_FORMAT, version: 1, tool: 'Risk Register Explorer', created: now.toISOString(),
+      note: 'Search index of the MiniLisa search. As confidential as the workbook: see README.txt.',
+      workbook: { name: M.file.name, sha256: state.hash }, model: { name: 'multilingual-e5-small', sha256: lisa.modelSha, dims: lisa.dims },
+      objects: lisa.docs.map((d, i) => ({ k: lisaKey(d.o), h: lisa.hashes[i], v: lisaEncode(lisa.vecs.subarray(i * lisa.dims, (i + 1) * lisa.dims)) })) });
+    try { await safeWrite('index', name, data); } catch (e) { lisa.idxNote = 'The search index could not be saved: ' + (e && e.message ? e.message : e); lisaNotify(); return; }
+    if (gen !== lisa.gen) return;
+    keep = name; lisa.saved = { name, fresh: true };
+  } else lisa.saved = { name: prior.name, fresh: false };
+  const { names } = await lisaIndexFiles(), failed = [];
+  for (const n of names) if (n !== keep) { try { await safeDelete('index', n); } catch (e) { failed.push(n); } }
+  lisa.idxNote = failed.length ? plural(failed.length, 'older index', 'older indexes') + ' could not be deleted yet (in use by another program?): ' + failed.join(', ') + ' — retried at the next save.' : '';
+  lisaNotify();
 }
 
 /* ---- search ----------------------------------------------------------------------------------------------------- */
@@ -4203,10 +4298,13 @@ const LK_SORT = {
   component: (a, b) => natCmp(a.name, b.name), threat: (a, b) => (a.num || 999) - (b.num || 999) || natCmp(a.id, b.id),
   risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id),
 };
+/* “Hide not relevant” (on by default, as in Connections): not-relevant risks leave the lists, and threats whose risks are
+   all not relevant; every other type keeps its objects; highlights ignore links through hidden risks */
+const lkPool = (ui, t) => (!ui.hideNR ? lkList(t) : t === 'risk' ? M.risks.filter((r) => !r.notRelevant) : t === 'threat' ? M.threats.filter((x) => !onlyNotRelevant(x)) : lkList(t));
 const lkTop = (ui, side) => ui.open[side][ui.open[side].length - 1] || null;
 
 /** How two objects are linked in the workbook (read-only; the same links the rest of the tool uses). */
-function lkRelation(a, b) {
+function lkRelation(a, b, vis) {
   if (a === b) return { linked: null, text: 'The same object is open on both sides.' };
   if (a.type === b.type) return { linked: null, text: 'Two ' + TYPES[a.type].plural.toLowerCase() + ': compare their details side by side.' };
   const pair = (t1, t2) => (a.type === t1 && b.type === t2 ? [a, b] : a.type === t2 && b.type === t1 ? [b, a] : null);
@@ -4237,7 +4335,7 @@ function lkRelation(a, b) {
     return via.length ? { linked: true, text: r.id + ' is treated by ' + g.id + ' through ' + plural(via.length, 'item') + ': ' + ids(via) + '.' } : { linked: false, text: 'None of the items of ' + r.id + ' is listed by ' + g.id + '.' };
   }
   /* every other pair is linked only through risks (as in Connections) */
-  const rs = (o) => (o.type === 'risk' ? [o] : o.risks), rb = new Set(rs(b)), shared = rs(a).filter((r) => rb.has(r));
+  const rs = (o) => (o.type === 'risk' ? [o] : o.risks).filter((r) => !vis || vis.has(r)), rb = new Set(rs(b)), shared = rs(a).filter((r) => rb.has(r));
   return shared.length ? { linked: true, text: 'through ' + plural(shared.length, 'shared risk') + ': ' + ids(shared) + '.' } : { linked: false, text: 'No shared risk: not linked through the risk analysis.' };
 }
 
@@ -4385,7 +4483,7 @@ VIEWS.linker = function () {
   };
   const drawRows = async (side) => {
     const run = ++seq[side], T = ui.types[side], host = rows[side], f = ui.flt[side];
-    const all = lkList(T).slice().sort(LK_SORT[T] || ((a, b) => natCmp(a.id, b.id)));
+    const all = lkPool(ui, T).slice().sort(LK_SORT[T] || ((a, b) => natCmp(a.id, b.id)));
     const fr = lkFilter(f.focus, T);
     if (fr.error) { counts[side].textContent = '–'; fill(host, emptyState('The filter cannot be used', fr.error)); return; }
     const kept = fr.set ? all.filter((o) => fr.set.has(o)) : all, q = query(side);
@@ -4409,12 +4507,13 @@ VIEWS.linker = function () {
   /* the object open in a window is outlined in its own list (like a focused object in Connections); the objects of the
      other list that are linked to it are highlighted like the linked objects of a hovered object in Connections */
   const marks = () => {
+    const vis = ui.hideNR ? new Set(M.risks.filter((r) => !r.notRelevant)) : null;
     for (const side of SIDES) {
       const top = lkTop(ui, side), o2 = lkTop(ui, other(side));
       for (const el of rows[side].children) {
         if (!el._lkObj) continue;
         el.classList.toggle('on', el._lkObj === top);
-        el.classList.toggle('hl', !!o2 && lkRelation(o2, el._lkObj).linked === true);
+        el.classList.toggle('hl', !!o2 && lkRelation(o2, el._lkObj, vis).linked === true);
       }
     }
   };
@@ -4446,7 +4545,20 @@ VIEWS.linker = function () {
     fill(lisaCard, h('div.lk-lisa-h', icon('lisa', 15), h('b', 'MiniLisa'), h('span.muted.small', 'keyword search (BM25) always; meaning-based search (multilingual-e5-small) with the models folder; results fused by rank. Runs in this tab, nothing leaves it.')),
       h('div.lk-lisa-s', { id: 'lk-lisa-status', data: { status: st } }, state2, h('span.spacer'),
         h('button.btn.sm', { type: 'button', id: 'lk-load-models', disabled: st === 'checking' || st === 'loading', tip: 'Choose MiniLisa’s models folder (“modelos”, with busqueda/ and runtime/). It is only read; the engine and the model are used only if they are the expected versions (SHA-256).', onclick: () => lisaPickFolder() },
-          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')));
+          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')),
+      drawIdx());
+  };
+  /* the saved index: where it is kept, and what was reused / computed */
+  const drawIdx = () => {
+    const root = saveRoot('index'), where = root ? '“' + (root.name || 'chosen folder') + '/' + SAVE_DIR + '”' : null;
+    const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
+    const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
+      : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
+      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name), h('span.muted', what)];
+    return h('div.lk-lisa-s.lk-idx', { id: 'lk-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
+      lisa.idxNote ? h('span.lk-err', { id: 'lk-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
+      h('button.btn.sm', { type: 'button', id: 'lk-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
+        onclick: () => chooseSaveFolder(() => { lisaNotify(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), root ? 'Change index folder…' : 'Save the index…'));
   };
   const onLisa = () => {
     if (!lisaCard.isConnected) { lisa.listeners.delete(onLisa); return; }
@@ -4468,8 +4580,14 @@ VIEWS.linker = function () {
     h('ul',
       h('li', h('b', 'Linking does not work yet: '), 'it needs to write to the workbook, and the write version of the app is in development. The Link button only explains this; nothing is changed.'),
       h('li', h('b', 'Finding objects: '), 'each column can be filtered like in Connections, then searched with MiniLisa — only among what the filter keeps.'))));
+  const nrSlot = h('div.ctl.nr-slot');
+  const drawNR = () => {
+    const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;
+    fill(nrSlot, nrToggle(ui, 'hideNR', plural(nrR, 'risk') + ', ' + plural(nrT, 'threat') + ' hidden', () => { drawNR(); for (const s2 of SIDES) drawRows(s2); }));
+  };
+  drawNR();
   const head = viewHead(['Linker helper ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
-    'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.');
+    'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.', nrSlot);
   const view = h('div.view.lk-view', head, banner, lisaCard, bar, libHost, h('div.lk-main', half('L'), half('R')));
   lisaIndex(); drawLisa();
   for (const side of SIDES) { drawCtl(side); drawLq(side); drawDet(side); drawRows(side); }
@@ -4625,15 +4743,19 @@ VIEWS.workspaces = function () {
 };
 
 /* ---------------------------------------------------------------------------
- * 07w-write.js — OPTIONAL write mode (off by default).
- * The only things ever written are, inside a repository folder the user picks:
- *   baselines/    exact copies of the workbook (.xlsx) at a point in time
- *   change-logs/  one JSON per baseline: who, when, and what changed since
- *                 the previous baseline (object-level diff)
- * The workbook itself is never modified.
+ * 07w-write.js — everything the tool writes to (or deletes from) disk.
+ * All of it goes into one folder, “Risk Explorer save data”, inside a folder the user picks (the workbook's folder):
+ *   baselines/    exact copies of the workbook (.xlsx) at a point in time            — write mode only
+ *   change-logs/  one JSON per baseline: who, when, what changed since the previous   — write mode only
+ *   <workbook>.<time>.rre-index.json  the MiniLisa search index of that workbook   — also in read-only mode
+ *   README.txt    what each file is, and that they are as confidential as the workbook — written once
+ * The workbook itself is never modified (writeWorkbookFile is the deprecated editing path, §11). Deleting is possible
+ * only for the kinds listed as deletable — today only the search index (safeDelete).
  * ------------------------------------------------------------------------- */
 const write = { on: false, author: '', dir: null, busy: false };
-const BASE_DIR = 'baselines', LOG_DIR = 'change-logs';
+/* the folder chosen to keep the search index (with read and write access), also in read-only mode */
+const save = { dir: null };
+const SAVE_DIR = 'Risk Explorer save data', BASE_DIR = 'baselines', LOG_DIR = 'change-logs', README_NAME = 'README.txt';
 ICONS.pen = ['M3 13l.6-3.1L10.9 2.6l2.5 2.5L6.1 12.4z', 'M9.4 4.1l2.5 2.5'];
 
 /** Plain, comparable picture of a model: one record per object, keyed by ID. */
@@ -4673,20 +4795,81 @@ function diffSnapshots(a, b) {
 }
 async function sha256(buf) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join(''); }
 async function listFiles(dir, rx) { const out = []; for await (const [name, hnd] of dir.entries()) if (hnd.kind === 'file' && rx.test(name)) out.push(name); return out.sort(); }
-/** The ONLY function that writes to disk. Guards against modifying anything by mistake: write mode must be on,
-    the target is one of two fixed sub-folders, the file name must be a freshly generated one, it can never be the
-    workbook, an existing file is never overwritten, and the written bytes are read back and verified. */
-const SAFE_NAME = { [BASE_DIR]: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,80}\.(xlsx|xlsm)$/, [LOG_DIR]: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,60}\.json$/ };
+/* What may be written, and where (all inside SAVE_DIR): `sub` = sub-folder (none = directly in SAVE_DIR), `rx` = the
+   only names allowed, `writeMode` = only while write mode is on, `deletable` = safeDelete may remove it. */
+const SAFE_KINDS = {
+  [BASE_DIR]: { sub: BASE_DIR, rx: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,80}\.(xlsx|xlsm)$/, writeMode: true },
+  [LOG_DIR]: { sub: LOG_DIR, rx: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,60}\.json$/, writeMode: true },
+  index: { sub: null, rx: /^[\w .-]{1,80}\.\d{4}-\d{2}-\d{2}_\d{6}-\d{3}\.rre-index\.json$/, writeMode: false, deletable: true },
+  readme: { sub: null, rx: /^README\.txt$/, writeMode: false },
+};
+const SAFE_NAME = Object.fromEntries(Object.entries(SAFE_KINDS).map(([k, v]) => [k, v.rx]));
+const README_TEXT = ['Risk Explorer save data', '=======================', '',
+  'This folder is written by Risk Register Explorer (the offline viewer of the BSI 200-3 risk analysis workbook).',
+  'It is never needed to open the workbook; the workbook itself is never changed by the tool.', '',
+  'CONFIDENTIAL: every file here is derived from the risk analysis workbook and is as confidential as the original',
+  'Excel files. Keep this folder in the same repository as the workbook, with the same protection and the same access',
+  'rights. Do not share, upload or publish it separately.', '',
+  'Contents:',
+  '  <workbook>.<date>_<time>-<ms>.rre-index.json',
+  '      The search index of the MiniLisa search (Linker helper) for that workbook: one vector per object (risk,',
+  '      mitigation item, group, threat, assumption, component), the object IDs, a hash of each object\'s text, and the',
+  '      SHA-256 of the workbook and of the search model it was made from. Only the newest one of each workbook is kept;',
+  '      the tool replaces it when the workbook changes. Deleting it is safe: it is computed again.',
+  '  baselines/    exact copies of the workbook at a point in time (only written in write mode).',
+  '  change-logs/  one JSON file per baseline: who, when, and what changed since the previous baseline (write mode).',
+  '  README.txt    this file (written once).', ''].join('\n');
+/* where a kind is written: write-mode kinds in write mode's folder; the index and README in the folder chosen for the
+   index, or write mode's folder */
+function saveRoot(kind) { const k = SAFE_KINDS[kind]; return !k ? null : k.writeMode ? (write.on ? write.dir : null) : save.dir || (write.on ? write.dir : null); }
+/** The ONLY function that writes new files. Guards against modifying anything by mistake: the target is one of the
+    listed kinds in “Risk Explorer save data” (baselines and logs only in write mode), the file name must be a freshly
+    generated one, it can never be the workbook, an existing file is never overwritten, and the written bytes are read
+    back and verified. The first write also leaves README.txt in the folder (once; it is never rewritten). */
 async function safeWrite(kind, name, data) {
-  if (!write.on || !write.dir) throw new Error('refused: write mode is off');
-  if (!SAFE_NAME[kind] || !SAFE_NAME[kind].test(name) || name.includes('..')) throw new Error('refused: unexpected target ' + kind + '/' + name);
+  const k = SAFE_KINDS[kind];
+  if (!k || !k.rx.test(name) || name.includes('..')) throw new Error('refused: unexpected target ' + kind + '/' + name);
+  const root = saveRoot(kind);
+  if (!root) throw new Error(k.writeMode ? 'refused: write mode is off' : 'refused: no folder was chosen to save the search index');
   if (state.file && name === state.file.name) throw new Error('refused: target has the name of the workbook');
-  const dir = await write.dir.getDirectoryHandle(kind, { create: true });
+  const top = await root.getDirectoryHandle(SAVE_DIR, { create: true });
+  if (kind !== 'readme') { let has = true; try { await top.getFileHandle(README_NAME); } catch (e) { has = false; } if (!has) await safeWrite('readme', README_NAME, README_TEXT); }
+  const dir = k.sub ? await top.getDirectoryHandle(k.sub, { create: true }) : top;
   let exists = true;
   try { await dir.getFileHandle(name); } catch (e) { exists = false; }
   if (exists) throw new Error('refused: ' + kind + '/' + name + ' already exists — existing files are never overwritten');
   const fh = await dir.getFileHandle(name, { create: true });
   await rawWrite(fh, data);
+}
+/** The ONLY function that deletes. Only kinds listed as deletable (today: the search index), only a name of that kind,
+    only a file directly in “Risk Explorer save data” — never a folder, the workbook, a baseline or a log. Fails (and
+    nothing changes) when another program holds the file; the caller retries later. */
+async function safeDelete(kind, name) {
+  const k = SAFE_KINDS[kind];
+  if (!k || !k.deletable || !k.rx.test(name) || name.includes('..')) throw new Error('refused: ' + kind + '/' + name + ' may not be deleted');
+  const root = saveRoot(kind);
+  if (!root) throw new Error('refused: no folder was chosen to save the search index');
+  const top = await root.getDirectoryHandle(SAVE_DIR);
+  await top.getFileHandle(name); // must exist as a file in the folder
+  await top.removeEntry(name); // not recursive
+}
+/** Lets the user choose the folder that keeps the search index (read and write), after a warning: the index is as
+    confidential as the workbook, so it belongs in the workbook's folder (the same repository). */
+function chooseSaveFolder(after) {
+  if (!window.showDirectoryPicker) { toast('Saving the search index needs a browser with folder access (current Edge or Chrome).', 'error'); return; }
+  const pick = async () => {
+    let dir;
+    try { dir = await window.showDirectoryPicker({ id: 'rre-save', mode: 'readwrite' }); } catch (e) { if (!e || e.name !== 'AbortError') toast('Folder access was not granted: ' + (e && e.message ? e.message : e), 'error'); return; }
+    let same = false;
+    if (M) try { same = (await sha256(await (await (await dir.getFileHandle(M.file.name)).getFile()).arrayBuffer())) === state.hash; } catch (e) { same = false; }
+    const use = () => { save.dir = dir; toast('The search index will be kept in “' + (dir.name || 'the chosen folder') + '/' + SAVE_DIR + '”. It is as confidential as the workbook.'); if (after) after(); };
+    if (same || !M) { use(); return; }
+    confirmDialog('The workbook is not in this folder', '“' + (M.file.name) + '” (as opened now) was not found in “' + (dir.name || 'the chosen folder') + '”. The search index is as confidential as the workbook and should be kept in the same repository. Keep it in this folder anyway?', 'Use this folder', use);
+  };
+  const d = openDialog('Save the search index', h('div',
+    h('p.note.warn', { id: 'save-warn' }, icon('warning', 12), h('span', h('b', 'The search index is as confidential as the original Excel files: '), 'it is derived from the workbook (one vector per object, the object IDs and hashes). It must therefore be kept in the same repository as the workbook.')),
+    h('p', 'Choose the folder that holds the workbook. The tool creates “' + SAVE_DIR + '” there and keeps, for each workbook, only its newest index, next to a README.txt that explains the files. The workbook is never changed; saving the index works in read-only mode too.'),
+    h('div.dialog-actions', h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel'), h('button.btn.primary', { type: 'button', id: 'save-choose', onclick: () => { d.close(); pick(); } }, icon('folder', 14), 'Choose the workbook’s folder…'))));
 }
 /** Low-level write + read-back check. Every disk write of the tool goes through here (called only by the guarded
     functions safeWrite, safeAppendLog and writeWorkbookFile). */
@@ -4700,7 +4883,7 @@ async function rawWrite(fh, data) {
 async function safeAppendLog(name, oldText, newObj) {
   if (!write.on || !write.dir) throw new Error('refused: write mode is off');
   if (!SAFE_NAME[LOG_DIR].test(name)) throw new Error('refused: unexpected log name ' + name);
-  const fh = await (await write.dir.getDirectoryHandle(LOG_DIR)).getFileHandle(name);
+  const fh = await (await (await write.dir.getDirectoryHandle(SAVE_DIR)).getDirectoryHandle(LOG_DIR)).getFileHandle(name);
   const now = await (await fh.getFile()).text();
   if (now !== oldText) throw new Error('refused: ' + LOG_DIR + '/' + name + ' changed since it was read');
   const old = JSON.parse(oldText);
@@ -4723,9 +4906,11 @@ async function writeWorkbookFile(handle, bytes) {
     throw new Error((e && e.message ? e.message : e) + ' — if the workbook is open in Excel, close it and try again');
   }
 }
+/** A sub-folder of “Risk Explorer save data” in a folder, or null when it does not exist (never created here). */
+async function saveSub(root, name) { try { return await (await root.getDirectoryHandle(SAVE_DIR)).getDirectoryHandle(name); } catch (e) { return null; } }
 async function openLog() {
-  let ldir = null;
-  try { ldir = await write.dir.getDirectoryHandle(LOG_DIR); } catch (e) { return null; }
+  const ldir = await saveSub(write.dir, LOG_DIR);
+  if (!ldir) return null;
   const n = (await listFiles(ldir, /\.json$/i)).pop(); // the newest log is the current one
   if (!n) return null;
   try { const text = await (await (await ldir.getFileHandle(n)).getFile()).text(), j = JSON.parse(text); if (j.schema === 2 && Array.isArray(j.entries)) return { name: n, text, j }; } catch (e) { /* not a log */ }
@@ -4735,7 +4920,7 @@ async function openLog() {
 async function appendSaveLog(entry) {
   const cur = await openLog();
   if (cur) { await safeAppendLog(cur.name, cur.text, { ...cur.j, entries: cur.j.entries.concat(entry) }); return LOG_DIR + '/' + cur.name; }
-  let bdir = null; try { bdir = await write.dir.getDirectoryHandle(BASE_DIR); } catch (e) { /* none */ }
+  const bdir = await saveSub(write.dir, BASE_DIR);
   const prev = bdir ? (await listFiles(bdir, /\.(xlsx|xlsm)$/i)).pop() : null;
   const name = stamp(new Date()) + '_' + slug(write.author) + '.json';
   await safeWrite(LOG_DIR, name, JSON.stringify({ tool: 'Risk Register Explorer', schema: 2, opened: entry.at, openedBy: write.author, workbook: M.file.name, previousBaseline: prev ? BASE_DIR + '/' + prev : null, entries: [entry] }, null, 2));
@@ -4752,8 +4937,7 @@ async function createBaseline() {
     const file = state.handle ? await state.handle.getFile() : state.file;
     const buf = await file.arrayBuffer(), hash = await sha256(buf);
     const model = buildModel(await readWorkbook(buf), { name: file.name, size: file.size, lastModified: file.lastModified, loadedAt: Date.now() });
-    let bdir = null;
-    try { bdir = await write.dir.getDirectoryHandle(BASE_DIR); } catch (e) { /* no baseline yet */ }
+    const bdir = await saveSub(write.dir, BASE_DIR);
     const prevName = bdir ? (await listFiles(bdir, /\.(xlsx|xlsm)$/i)).pop() || null : null;
     let prev = null;
     if (prevName) {
@@ -4775,7 +4959,7 @@ async function createBaseline() {
     };
     await safeWrite(LOG_DIR, logName, JSON.stringify(log, null, 2)); // a new log file per baseline; earlier logs are never touched
     hist.loaded = false; loadHistory().catch(() => {});
-    toast('Baseline saved: ' + BASE_DIR + '/' + baseName + ' · change log: ' + LOG_DIR + '/' + logName + (prev ? ' (' + plural(d.changes.length, 'changed object') + ')' : ' (first baseline)') + '.');
+    toast('Baseline saved in “' + SAVE_DIR + '”: ' + BASE_DIR + '/' + baseName + ' · change log: ' + LOG_DIR + '/' + logName + (prev ? ' (' + plural(d.changes.length, 'changed object') + ')' : ' (first baseline)') + '.');
     return log;
   } catch (e) { toast('Baseline could not be written: ' + (e && e.message ? e.message : e), 'error'); return null; } finally { write.busy = false; }
 }
@@ -4801,7 +4985,7 @@ function writeDialog() {
       } catch (e) { if (!e || e.name !== 'AbortError') toast('Folder access was not granted: ' + (e && e.message ? e.message : e), 'error'); }
     };
     openDialog('Turn on write mode', h('div',
-      h('p', 'Write mode lets the tool save two things into the repository folder that holds the workbook: baseline copies of the workbook in “' + BASE_DIR + '/” (Excel format) and a JSON change log per baseline in “' + LOG_DIR + '/”. The workbook itself is never modified.'),
+      h('p', 'Write mode lets the tool save two things into “' + SAVE_DIR + '” in the repository folder that holds the workbook: baseline copies of the workbook in “' + BASE_DIR + '/” (Excel format) and a JSON change log per baseline in “' + LOG_DIR + '/”. The workbook itself is never modified. The files are as confidential as the workbook.'),
       h('label.fieldbox', 'Your name — recorded as author in every change log', name),
       h('div.dialog-actions', h('button.btn', { type: 'button', onclick: closeDlg }, 'Cancel'), h('button.btn.primary', { type: 'button', id: 'write-enable', onclick: enable }, icon('folder', 14), 'Choose repository folder…'))));
     return;
@@ -4809,7 +4993,7 @@ function writeDialog() {
   const list = h('div.muted.small', 'Reading baselines…');
   (async () => {
     try {
-      let bd = null; try { bd = await write.dir.getDirectoryHandle(BASE_DIR); } catch (e) { /* none yet */ }
+      const bd = await saveSub(write.dir, BASE_DIR);
       const names = bd ? await listFiles(bd, /\.(xlsx|xlsm)$/i) : [];
       fill(list, names.length ? h('ul.variants', names.slice(-8).reverse().map((n) => h('li', h('code.excerpt', BASE_DIR + '/' + n)))) : 'No baseline yet.');
     } catch (e) { fill(list, 'Baselines could not be listed.'); }
@@ -4833,7 +5017,13 @@ const hist = { dir: null, logs: [], baselines: [], loaded: false, tab: 'logs', f
 const CURRENT = '(current workbook)';
 ICONS.history = ['M8 14.2A6.2 6.2 0 1 0 8 1.8a6.2 6.2 0 0 0 0 12.4z', 'M8 4.6V8l2.4 1.6'];
 function histDir() { return write.dir || hist.dir; }
-async function subDir(name) { try { return await histDir().getDirectoryHandle(name); } catch (e) { return null; } }
+/* baselines/ and change-logs/ are in “Risk Explorer save data” of the chosen folder (or the chosen folder is that one) */
+async function subDir(name) {
+  const d = histDir();
+  if (!d) return null;
+  if (d.name === SAVE_DIR) { try { return await d.getDirectoryHandle(name); } catch (e) { return null; } }
+  return saveSub(d, name);
+}
 async function loadHistory() {
   const logs = [], b = await subDir(BASE_DIR), l = await subDir(LOG_DIR);
   hist.baselines = b ? await listFiles(b, /\.(xlsx|xlsm)$/i) : [];
@@ -5770,7 +5960,7 @@ function welcome() {
         h('span.drop-ico', icon('folder', 26)), h('b', 'Choose the workbook…'), h('span', 'or drop the .xlsx file anywhere on this page')),
       h('ul.promises',
         h('li', icon('offline', 16), h('div', h('b', '100% local'), h('span', 'No server, no downloads, no fonts or scripts from the internet. Network access is blocked by the page’s own security policy.'))),
-        h('li', icon('eye', 16), h('div', h('b', 'Read-only by default'), h('span', 'The workbook is only read and never modified. Nothing is saved unless you turn on the optional write mode, which only adds baseline copies and change logs to a folder you choose.'))),
+        h('li', icon('eye', 16), h('div', h('b', 'Read-only by default'), h('span', 'The workbook is only read and never modified. The tool saves files only into “Risk Explorer save data” in a folder you choose: the search index, if you ask for it, and with the optional write mode baseline copies and change logs.'))),
         h('li', icon('lock', 16), h('div', h('b', 'Stays in memory'), h('span', 'The data lives in this browser tab only and is gone when you close it. A workspace you save keeps only the browser’s access to its files (Chrome / Edge), never their content.')))),
       wsRecent(),
       h('details.expect', h('summary', icon('chevron', 12), 'Expected workbook layout'),

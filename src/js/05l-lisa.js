@@ -10,7 +10,12 @@
  * The model runs on Transformers.js + ONNX Runtime Web (vendored, globalThis.RRETransformers; the engine's JavaScript is
  * inside the vendored file). Its WebAssembly binary and the model files are read from the models folder the user
  * chooses (read only, MiniLisa's layout) and accepted only if their SHA-256 is the pinned one; anything else is refused.
- * Nothing is written anywhere: the index and the vectors live in memory and are rebuilt for each workbook.
+ * Saved index: when the user chose the workbook's folder (07w-write.js, chooseSaveFolder) — also in read-only mode —
+ * the vectors are kept in “Risk Explorer save data/<workbook>.<time>.rre-index.json” (safeWrite) with the SHA-256 of
+ * the workbook and of the model and a hash of every object's text. On loading, vectors of unchanged texts are reused;
+ * changed objects keep their previous vector until the new one is computed; then the new index is saved and the older
+ * ones are deleted (safeDelete; retried when another program holds them). Only the newest index of a workbook is kept.
+ * A saved index is untrusted data: it is used only if format, model, dimensions and every vector check out.
  * ------------------------------------------------------------------------- */
 
 /* the files of MiniLisa's models folder (dist/modelos: busqueda/ and runtime/) that the search needs */
@@ -20,10 +25,11 @@ const LISA_NEED = ['onnx', 'tokenizer', 'tokenizerConfig', 'config', 'wasm'];
    runtime folder) and multilingual-e5-small ONNX int8 as tested by MiniLisa (its THIRD_PARTY_NOTICES.md) */
 const ENGINE_VERSION = '1.31.0-dev.20260914-8d85527a0', ENGINE_SHA256 = ['49871f5a4409519797e127440868a6d1923339d9185907f301a5b2a1d90af082'];
 const MODEL_SHA256 = ['f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193'];
-const LISA_LIMIT = 40, LISA_BATCH = 8;
+const LISA_LIMIT = 40, LISA_BATCH = 8, LISA_INDEX_FORMAT = 'risk-register-explorer/search-index', LISA_INDEX_MAX = 64e6;
 const lisa = {
   M: null, docs: [], kw: null, // index of the current workbook: docs[i] = { o, text }
   status: 'off', msg: '', done: 0, dir: null, dirName: '', model: null, tok: null, dims: 0, vecs: null, has: null, gen: 0, load: 0, queue: Promise.resolve(),
+  modelSha: '', hashes: null, reused: 0, computed: 0, saved: null, idxNote: '', // saved index: what was reused / computed, the file kept
   listeners: new Set(),
 };
 function lisaNotify() { for (const f of [...lisa.listeners]) f(); }
@@ -73,6 +79,7 @@ async function lisaLoadDir(dir) {
   if (found.missing.length) return lisaFail('The folder “' + dir.name + '” is not a MiniLisa models folder: ' + found.missing.join(', ') + ' not found. Choose MiniLisa’s “modelos” folder (with busqueda/ and runtime/).');
   const f = found.files, engine = await lisaHash(f.wasm), model = await lisaHash(f.onnx);
   if (!ENGINE_SHA256.includes(engine)) return lisaFail('Refused: ' + found.paths.wasm + ' is not the expected engine (ONNX Runtime Web 1.31.0-dev.20260914, as in MiniLisa built with Transformers.js 4.3.2). SHA-256 ' + engine.slice(0, 16) + '…. Nothing was loaded.');
+  lisa.modelSha = model;
   if (!MODEL_SHA256.includes(model)) return lisaFail('Refused: ' + found.paths.onnx + ' is not the tested version of the search model (multilingual-e5-small, ONNX int8). SHA-256 ' + model.slice(0, 16) + '…. Nothing was loaded.');
   if (load !== lisa.load) return false;
   lisa.status = 'loading'; lisa.msg = 'Loading the search model…'; lisaNotify();
@@ -116,19 +123,105 @@ function lisaEmbed(texts) {
   return p;
 }
 async function lisaEmbedAll() {
-  const gen = lisa.gen, docs = lisa.docs, n = docs.length;
-  lisa.vecs = new Float32Array(n * lisa.dims); lisa.has = new Uint8Array(n); lisa.done = 0;
+  const gen = lisa.gen, docs = lisa.docs, n = docs.length, D = lisa.dims;
+  lisa.vecs = new Float32Array(n * D); lisa.has = new Uint8Array(n); lisa.done = 0; lisa.reused = 0; lisa.computed = 0; lisa.saved = null; lisa.idxNote = '';
   lisa.status = 'indexing'; lisa.msg = ''; lisaNotify();
-  for (let i = 0; i < n; i += LISA_BATCH) {
+  const hashes = await Promise.all(docs.map((d) => sha256(new TextEncoder().encode('passage: ' + d.text))));
+  let prior = { name: null };
+  try { prior = await lisaReadIndex(); } catch (e) { prior = { name: null }; }
+  if (gen !== lisa.gen) return; // another workbook or model meanwhile
+  lisa.hashes = hashes;
+  /* the saved index: same text = same vector; a changed object keeps its previous vector until the new one is computed */
+  const todo = [];
+  docs.forEach((d, i) => {
+    const v = prior.byHash && prior.byHash.get(hashes[i]);
+    if (v) { lisa.vecs.set(v, i * D); lisa.has[i] = 1; lisa.reused++; return; }
+    const old = prior.byKey && prior.byKey.get(lisaKey(d.o));
+    if (old) { lisa.vecs.set(old, i * D); lisa.has[i] = 1; }
+    todo.push(i);
+  });
+  lisa.done = n - todo.length; lisaNotify();
+  for (let j = 0; j < todo.length; j += LISA_BATCH) {
+    const part = todo.slice(j, j + LISA_BATCH);
     let vs;
-    try { vs = await lisaEmbed(docs.slice(i, i + LISA_BATCH).map((d) => 'passage: ' + d.text)); } catch (e) { console.error(e); lisaFail('The search index could not be built: ' + (e && e.message ? e.message : e)); return; }
-    if (gen !== lisa.gen) return; // another workbook or model meanwhile
-    vs.forEach((v, j) => { lisa.vecs.set(v, (i + j) * lisa.dims); lisa.has[i + j] = 1; });
-    lisa.done = Math.min(n, i + LISA_BATCH);
+    try { vs = await lisaEmbed(part.map((i) => 'passage: ' + docs[i].text)); } catch (e) { console.error(e); lisaFail('The search index could not be built: ' + (e && e.message ? e.message : e)); return; }
+    if (gen !== lisa.gen) return;
+    vs.forEach((v, t) => { lisa.vecs.set(v, part[t] * D); lisa.has[part[t]] = 1; });
+    lisa.computed += part.length; lisa.done += part.length;
     lisaNotify();
     await new Promise((r) => setTimeout(r, 0));
   }
   lisa.status = 'ready'; lisaNotify();
+  await lisaPersist(prior);
+}
+
+/* ---- the saved index (in “Risk Explorer save data” of the folder chosen for it) ---------------------------------- */
+const lisaKey = (o) => o.type + ':' + (o.key || o.id);
+const lisaBase = () => (M.file.name.replace(/\.(xlsx|xlsm)$/i, '').replace(/[^\w .-]+/g, '_').slice(0, 80) || 'workbook');
+const lisaIndexRx = () => new RegExp('^' + lisaBase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.\\d{4}-\\d{2}-\\d{2}_\\d{6}-\\d{3}\\.rre-index\\.json$');
+function lisaEncode(v) { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+function lisaDecode(s) {
+  try {
+    const bin = atob(s);
+    if (bin.length % 4) return null;
+    const b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    const v = new Float32Array(b.buffer);
+    for (const x of v) if (!Number.isFinite(x)) return null;
+    return v;
+  } catch (e) { return null; }
+}
+/** The index files of the open workbook in the save folder, oldest first (none when no folder was chosen). */
+async function lisaIndexFiles() {
+  const root = saveRoot('index');
+  if (!root || !M) return { top: null, names: [] };
+  let top;
+  try { top = await root.getDirectoryHandle(SAVE_DIR); } catch (e) { return { top: null, names: [] }; }
+  return { top, names: await listFiles(top, lisaIndexRx()) };
+}
+/** The newest saved index of this workbook made with the loaded model. Untrusted: checked field by field, else ignored. */
+async function lisaReadIndex() {
+  const { top, names } = await lisaIndexFiles();
+  for (const name of names.slice().reverse()) {
+    try {
+      const f = await (await top.getFileHandle(name)).getFile();
+      if (f.size > LISA_INDEX_MAX) continue;
+      const j = JSON.parse(await f.text());
+      if (!j || j.format !== LISA_INDEX_FORMAT || j.version !== 1 || !j.model || j.model.sha256 !== lisa.modelSha || j.model.dims !== lisa.dims
+        || !j.workbook || typeof j.workbook.sha256 !== 'string' || !Array.isArray(j.objects)) continue;
+      const byHash = new Map(), byKey = new Map();
+      for (const x of j.objects) {
+        if (!x || typeof x.k !== 'string' || typeof x.h !== 'string' || typeof x.v !== 'string') continue;
+        const v = lisaDecode(x.v);
+        if (!v || v.length !== lisa.dims) continue;
+        byHash.set(x.h, v); if (!byKey.has(x.k)) byKey.set(x.k, v);
+      }
+      return { name, workbookSha: j.workbook.sha256, byHash, byKey };
+    } catch (e) { /* not a valid index: ignored */ }
+  }
+  return { name: null };
+}
+/** Saves the index when a folder was chosen for it and the saved one is not up to date; then deletes the older ones
+    (only the newest index of a workbook is kept; one that another program holds is deleted on a later save). */
+async function lisaPersist(prior) {
+  if (!saveRoot('index') || lisa.status !== 'ready' || !M || lisa.M !== M || !lisa.hashes) return;
+  const gen = lisa.gen;
+  if (!prior) { try { prior = await lisaReadIndex(); } catch (e) { prior = { name: null }; } }
+  let keep = prior.name;
+  if (!(prior.name && prior.workbookSha === state.hash && lisa.computed === 0)) {
+    const now = new Date(), name = lisaBase() + '.' + stamp(now) + '-' + String(now.getMilliseconds()).padStart(3, '0') + '.rre-index.json';
+    const data = JSON.stringify({ format: LISA_INDEX_FORMAT, version: 1, tool: 'Risk Register Explorer', created: now.toISOString(),
+      note: 'Search index of the MiniLisa search. As confidential as the workbook: see README.txt.',
+      workbook: { name: M.file.name, sha256: state.hash }, model: { name: 'multilingual-e5-small', sha256: lisa.modelSha, dims: lisa.dims },
+      objects: lisa.docs.map((d, i) => ({ k: lisaKey(d.o), h: lisa.hashes[i], v: lisaEncode(lisa.vecs.subarray(i * lisa.dims, (i + 1) * lisa.dims)) })) });
+    try { await safeWrite('index', name, data); } catch (e) { lisa.idxNote = 'The search index could not be saved: ' + (e && e.message ? e.message : e); lisaNotify(); return; }
+    if (gen !== lisa.gen) return;
+    keep = name; lisa.saved = { name, fresh: true };
+  } else lisa.saved = { name: prior.name, fresh: false };
+  const { names } = await lisaIndexFiles(), failed = [];
+  for (const n of names) if (n !== keep) { try { await safeDelete('index', n); } catch (e) { failed.push(n); } }
+  lisa.idxNote = failed.length ? plural(failed.length, 'older index', 'older indexes') + ' could not be deleted yet (in use by another program?): ' + failed.join(', ') + ' — retried at the next save.' : '';
+  lisaNotify();
 }
 
 /* ---- search ----------------------------------------------------------------------------------------------------- */

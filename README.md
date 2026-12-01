@@ -124,12 +124,24 @@ Each column finds its objects in two optional steps:
    not filtered out afterwards — and lists them by relevance (#1, #2…; *W* = found by words, *M* = by meaning), at most
    40.
 
+**Hide not relevant** (top right, on by default) works as in Connections: not-relevant risks and threats whose risks
+are all not relevant are left out of the lists, the filters, MiniLisa and the highlights.
+
 **MiniLisa** ([github.com/ernesto418/MiniLisa](https://github.com/ernesto418/MiniLisa)) always searches by keywords
 (BM25). For the **meaning-based search**, click **Load models folder…** and choose MiniLisa’s `modelos` folder (with
 `busqueda/` and `runtime/`, as built by MiniLisa). The folder is only read. The engine
 (`ort-wasm-simd-threaded.asyncify.wasm`) and the model (`model_quantized.onnx`, multilingual-e5-small) are used only if
 they are exactly the tested versions (SHA-256); any other file is refused. The vectors are computed in this tab after
-loading (a progress bar shows it) and are not stored.
+loading (a progress bar shows it).
+
+**Saving the index** (also in read-only mode): click **Save the index…** and choose the folder that holds the workbook.
+The index is as confidential as the original Excel files, so it must stay in the same repository (the app warns, and asks
+again if the workbook is not in that folder). The app keeps it in `Risk Explorer save data/` as
+`<workbook>.<date>_<time>.rre-index.json`, next to a `README.txt` (written once) that explains the files. Next time,
+choose the folder before loading the models folder: vectors of unchanged objects are reused and only changed objects are
+computed again (meanwhile the search uses their previous vectors). The SHA-256 of the workbook in the index tells whether
+it is up to date. Only the newest index of each workbook is kept: the older one is deleted once the new one is saved; if
+another program holds it, it stays until a later save.
 
 - **Linking does not work yet.** The **Link** button only explains that linking needs to write to the workbook and
   that the write version of the app is in development; nothing is changed.
@@ -148,15 +160,18 @@ open them again with one click: on the start screen (**Recent workspaces**) or o
 
 ## Write mode (optional)
 
-Click **Read-only** in the top bar, enter your name and choose the repository folder that holds the workbook.
+Click **Read-only** in the top bar, enter your name and choose the repository folder that holds the workbook. Everything
+the tool writes goes into `Risk Explorer save data/` there (with a `README.txt`); the files are as confidential as the
+workbook.
 
 - **Editing the workbook is currently disabled (deprecated)**: the Edit / Add buttons are not shown. The code is kept
   and will be rebuilt later; until then the workbook is only changed in Excel. (When it was enabled, it edited fields of
   risks, threats, items, groups, assumptions and components, and added risks, assumptions, groups and items, with a
   cell-by-cell preview and verification.) Every save shows a cell-by-cell preview, is verified cell by cell before and
   after writing, and is refused if the file changed on disk. Close the workbook in Excel before saving (single user).
-- **Create baseline**: copies the workbook to `baselines/` and starts a new JSON log in `change-logs/`; every later
-  save is appended to that log. Existing baselines and logs are never modified.
+- **Create baseline**: copies the workbook to `Risk Explorer save data/baselines/` and starts a new JSON log in
+  `Risk Explorer save data/change-logs/`; every later save is appended to that log. Existing baselines and logs are
+  never modified or deleted (the only file the tool ever deletes is an older search index).
 
 ## Development
 
@@ -181,5 +196,5 @@ and fetch the real engine once from npm into `tests/.cache/`. See `tests/TEST_PL
 
 ## Privacy
 
-Never commit real workbooks, baselines or change logs to this repository (`.gitignore` blocks `*.xlsx` except the
+Never commit real workbooks, baselines, change logs or search indexes (`Risk Explorer save data/`) to this repository (`.gitignore` blocks `*.xlsx` except the
 fictional sample and test fixtures). All sample and fixture data is invented.

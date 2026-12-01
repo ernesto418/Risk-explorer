@@ -12,7 +12,7 @@ changed or deleted, and a log only ever gets entries appended.
 
 | ID | Guards against | What is verified |
 |----|----------------|------------------|
-| S1 | data leaving the machine, injected code, deletions | no network, HTML-injection, delete or save-as API in any source file |
+| S1 | data leaving the machine, injected code, deletions | no network, HTML-injection, delete or save-as API in any source file; `removeEntry` only once, inside `safeDelete`; `safeDelete` called only for the search index; `index` the only deletable kind |
 | S2 | writes from unexpected code | the only disk-write calls are inside `safeWrite()`; `readwrite` access is requested in one place |
 | S3 | network access at run time | CSP `default-src 'none'`, `connect-src 'none'`, script/style pinned by hash, `script-src` = the hash + `'wasm-unsafe-eval'` only (no inline, eval, `blob:` or URL), no external resources |
 | S4 | writes in read-only mode | full tour of all views (Linker helper and Workspaces included) on the shipped file: 0 file writes/creates/deletes, 0 requests, 0 errors, only the theme in localStorage, no IndexedDB database |
@@ -20,12 +20,12 @@ changed or deleted, and a log only ever gets entries appended.
 | S6 | unregistered third-party code | every file in `src/vendor/` is listed in its README with library, version, source, license and matching SHA-256 |
 | S7 | browser storage beyond the theme | `indexedDB` used only in `07s-workspaces.js`, `localStorage` only in `08-main.js`, no Cache API / sessionStorage; one IndexedDB write transaction, inside `wsWrite` (called by `wsPut`, `wsDel`); workspaces never write files or ask for write access |
 | W1 | accidental activation | write mode off by default; needs a name; enabling writes nothing |
-| W2 | wrong files written | first baseline = exactly 1 `.xlsx` (byte-identical) + 1 JSON; workbook hash unchanged and never opened for writing |
+| W2 | wrong files written | first baseline = exactly 1 `.xlsx` (byte-identical) + 1 JSON + README.txt (confidentiality), all in `Risk Explorer save data/`; workbook hash unchanged and never opened for writing |
 | W3 | duplicate baselines | unchanged workbook → nothing written |
 | W4 | history rewritten | second baseline: earlier baseline and log byte-identical; log lists exactly the edited objects, fields and lines |
-| W5 | overwrite / path escape | `safeWrite` refuses other folders, `..`, the workbook name, non-generated names, existing files |
+| W5 | overwrite / path escape | `safeWrite` refuses other folders, `..`, the workbook name, non-generated names, existing files (README.txt included) |
 | W6 | writes after switching off | no write possible; History still readable with read access |
-| W7 | hidden side effects | whole session: 4 writes (2 baselines + 2 logs), 0 deletions, folder content exactly as expected |
+| W7 | hidden side effects | whole session: 5 writes (2 baselines + 2 logs + README.txt once), 0 deletions, folder content exactly as expected |
 | H1 | wrong history shown | logs listed newest first with author, objects, old → new values, added/removed lines |
 | H2 | wrong comparison | baseline A vs B = the logged changes; latest baseline vs current workbook = no change |
 | H3 | missing object history | side panel of a changed risk shows its change entry |
@@ -54,6 +54,8 @@ changed or deleted, and a log only ever gets entries appended.
 | F25 | wrong column filter | the filter builder of a column has no object step and the column type’s attributes (with the own “RMI ID” attribute); “Any attribute contains RMI-003” = the risks that list RMI-003 (also as a Connections filter); saved and added, the column keeps exactly them; an ID of another type is refused with the content-filter hint (Apply disabled, Enter does nothing); AND NOT with an ID of the type; the focus bar switches AND to OR; each column’s library lists exactly the entries usable for its type (one panel at a time) and how many are hidden; changing the type clears the filter |
 | F26 | MiniLisa finds the wrong objects or runs foreign code | a model or engine that is not the pinned version is refused (nothing loaded); the pinned ones load from the folder (read only) and every object gets a vector; with only some objects considered, the cosine list is exactly those objects in the order of an independent computation, keyword hits and results are only among them, and the restricted search finds objects that “rank everything, then filter” loses; in the page the column filter runs first and MiniLisa lists exactly its ranking among the kept objects (#ranks, explanation); “Similar to” uses the text of the other window’s object; no CSP violation, no request, no file written |
 | F27 | workspaces store too much or reopen the wrong files | nothing stored before Save; Save keeps only id, name, times and the two handles (file + folder); after a new page load, Open on the start screen reopens the workbook and loads the models folder; names unique in any case; Rename, Update (confirmation) and Delete; afterwards only the workspaces database in the browser, no file written, no request |
+| F28 | Linker shows hidden risks | “Hide not relevant” on by default in the Linker helper: not-relevant risks and threats with only such risks are not listed; highlights only through visible risks; off lists and links everything |
+| F29 | index saved wrongly, leaked or stale | read-only mode: nothing written before the folder is chosen; the choice shows the confidentiality warning; then exactly README.txt + one index in `Risk Explorer save data/` (name pattern; content: format, version, workbook and model SHA-256, one entry per object whose vector equals the one in memory); README explains the files and is never rewritten; new session with an unchanged workbook: every vector reused, nothing written; changed workbook: only the changed objects computed (independent count), the new index replaces the old one; an old index held by another program stays and is reported, and is deleted at the next save; `safeDelete` refuses baselines, logs, README, the workbook and path tricks; only README and index files written, only index files deleted; no request |
 | F15 | removed items shown or linked | items with “Removed” = yes are absent from search, counts, risk panels and Connections, and appear only in the items tab with “Hide removed” off (and in its search); every reference to one is a C_RMI_REMOVED error and not linked; no other finding on removed items (same text as an active item, unused, no text); an invalid value is a format error and the item stays active |
 | X1 | broken or partial export | every module downloads a valid .xlsx (opened with openpyxl), row counts equal the model (minus what “Hide not relevant” hides), About sheet present, no file-system write |
 | E0 | deprecated editing reachable | in write mode no Edit / Add button exists (`edit.enabled` false). The E tests below then switch the deprecated code on in the test build only |
@@ -63,7 +65,7 @@ changed or deleted, and a log only ever gets entries appended.
 | E4 | new row unlike the others | new risk and new group appended after the last row, same cell styles as the row above, risk index computed, “Risk treatment option” / “Content” array formula copied and shifted to the new row |
 | E5 | stale copies of a name | renaming a component / assumption title updates every risk and assumption that uses it |
 | E8 | relevance written in the wrong place | the threat form has no relevance field; editing a risk's relevance changes exactly its “Threat relevance” cell |
-| E6 | overwriting someone else's version | if the workbook changed on disk since loading, nothing is saved; no file outside the workbook and the two folders |
+| E6 | overwriting someone else's version | if the workbook changed on disk since loading, nothing is saved; no file outside the workbook and `Risk Explorer save data/` (baselines/, change-logs/, README.txt) |
 | E7 | logs rewritten | a baseline saves the Excel version and starts a new log; earlier logs stay byte-identical |
 | F6 | crash on bad input | non-ZIP, encrypted/legacy, unrelated workbook → clear message, tool stays usable |
 

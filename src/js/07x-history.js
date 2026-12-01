@@ -8,7 +8,13 @@ const hist = { dir: null, logs: [], baselines: [], loaded: false, tab: 'logs', f
 const CURRENT = '(current workbook)';
 ICONS.history = ['M8 14.2A6.2 6.2 0 1 0 8 1.8a6.2 6.2 0 0 0 0 12.4z', 'M8 4.6V8l2.4 1.6'];
 function histDir() { return write.dir || hist.dir; }
-async function subDir(name) { try { return await histDir().getDirectoryHandle(name); } catch (e) { return null; } }
+/* baselines/ and change-logs/ are in “Risk Explorer save data” of the chosen folder (or the chosen folder is that one) */
+async function subDir(name) {
+  const d = histDir();
+  if (!d) return null;
+  if (d.name === SAVE_DIR) { try { return await d.getDirectoryHandle(name); } catch (e) { return null; } }
+  return saveSub(d, name);
+}
 async function loadHistory() {
   const logs = [], b = await subDir(BASE_DIR), l = await subDir(LOG_DIR);
   hist.baselines = b ? await listFiles(b, /\.(xlsx|xlsm)$/i) : [];

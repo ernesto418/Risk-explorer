@@ -25,10 +25,13 @@ const LK_SORT = {
   component: (a, b) => natCmp(a.name, b.name), threat: (a, b) => (a.num || 999) - (b.num || 999) || natCmp(a.id, b.id),
   risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id),
 };
+/* “Hide not relevant” (on by default, as in Connections): not-relevant risks leave the lists, and threats whose risks are
+   all not relevant; every other type keeps its objects; highlights ignore links through hidden risks */
+const lkPool = (ui, t) => (!ui.hideNR ? lkList(t) : t === 'risk' ? M.risks.filter((r) => !r.notRelevant) : t === 'threat' ? M.threats.filter((x) => !onlyNotRelevant(x)) : lkList(t));
 const lkTop = (ui, side) => ui.open[side][ui.open[side].length - 1] || null;
 
 /** How two objects are linked in the workbook (read-only; the same links the rest of the tool uses). */
-function lkRelation(a, b) {
+function lkRelation(a, b, vis) {
   if (a === b) return { linked: null, text: 'The same object is open on both sides.' };
   if (a.type === b.type) return { linked: null, text: 'Two ' + TYPES[a.type].plural.toLowerCase() + ': compare their details side by side.' };
   const pair = (t1, t2) => (a.type === t1 && b.type === t2 ? [a, b] : a.type === t2 && b.type === t1 ? [b, a] : null);
@@ -59,7 +62,7 @@ function lkRelation(a, b) {
     return via.length ? { linked: true, text: r.id + ' is treated by ' + g.id + ' through ' + plural(via.length, 'item') + ': ' + ids(via) + '.' } : { linked: false, text: 'None of the items of ' + r.id + ' is listed by ' + g.id + '.' };
   }
   /* every other pair is linked only through risks (as in Connections) */
-  const rs = (o) => (o.type === 'risk' ? [o] : o.risks), rb = new Set(rs(b)), shared = rs(a).filter((r) => rb.has(r));
+  const rs = (o) => (o.type === 'risk' ? [o] : o.risks).filter((r) => !vis || vis.has(r)), rb = new Set(rs(b)), shared = rs(a).filter((r) => rb.has(r));
   return shared.length ? { linked: true, text: 'through ' + plural(shared.length, 'shared risk') + ': ' + ids(shared) + '.' } : { linked: false, text: 'No shared risk: not linked through the risk analysis.' };
 }
 
@@ -207,7 +210,7 @@ VIEWS.linker = function () {
   };
   const drawRows = async (side) => {
     const run = ++seq[side], T = ui.types[side], host = rows[side], f = ui.flt[side];
-    const all = lkList(T).slice().sort(LK_SORT[T] || ((a, b) => natCmp(a.id, b.id)));
+    const all = lkPool(ui, T).slice().sort(LK_SORT[T] || ((a, b) => natCmp(a.id, b.id)));
     const fr = lkFilter(f.focus, T);
     if (fr.error) { counts[side].textContent = '–'; fill(host, emptyState('The filter cannot be used', fr.error)); return; }
     const kept = fr.set ? all.filter((o) => fr.set.has(o)) : all, q = query(side);
@@ -231,12 +234,13 @@ VIEWS.linker = function () {
   /* the object open in a window is outlined in its own list (like a focused object in Connections); the objects of the
      other list that are linked to it are highlighted like the linked objects of a hovered object in Connections */
   const marks = () => {
+    const vis = ui.hideNR ? new Set(M.risks.filter((r) => !r.notRelevant)) : null;
     for (const side of SIDES) {
       const top = lkTop(ui, side), o2 = lkTop(ui, other(side));
       for (const el of rows[side].children) {
         if (!el._lkObj) continue;
         el.classList.toggle('on', el._lkObj === top);
-        el.classList.toggle('hl', !!o2 && lkRelation(o2, el._lkObj).linked === true);
+        el.classList.toggle('hl', !!o2 && lkRelation(o2, el._lkObj, vis).linked === true);
       }
     }
   };
@@ -268,7 +272,20 @@ VIEWS.linker = function () {
     fill(lisaCard, h('div.lk-lisa-h', icon('lisa', 15), h('b', 'MiniLisa'), h('span.muted.small', 'keyword search (BM25) always; meaning-based search (multilingual-e5-small) with the models folder; results fused by rank. Runs in this tab, nothing leaves it.')),
       h('div.lk-lisa-s', { id: 'lk-lisa-status', data: { status: st } }, state2, h('span.spacer'),
         h('button.btn.sm', { type: 'button', id: 'lk-load-models', disabled: st === 'checking' || st === 'loading', tip: 'Choose MiniLisa’s models folder (“modelos”, with busqueda/ and runtime/). It is only read; the engine and the model are used only if they are the expected versions (SHA-256).', onclick: () => lisaPickFolder() },
-          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')));
+          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')),
+      drawIdx());
+  };
+  /* the saved index: where it is kept, and what was reused / computed */
+  const drawIdx = () => {
+    const root = saveRoot('index'), where = root ? '“' + (root.name || 'chosen folder') + '/' + SAVE_DIR + '”' : null;
+    const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
+    const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
+      : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
+      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name), h('span.muted', what)];
+    return h('div.lk-lisa-s.lk-idx', { id: 'lk-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
+      lisa.idxNote ? h('span.lk-err', { id: 'lk-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
+      h('button.btn.sm', { type: 'button', id: 'lk-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
+        onclick: () => chooseSaveFolder(() => { lisaNotify(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), root ? 'Change index folder…' : 'Save the index…'));
   };
   const onLisa = () => {
     if (!lisaCard.isConnected) { lisa.listeners.delete(onLisa); return; }
@@ -290,8 +307,14 @@ VIEWS.linker = function () {
     h('ul',
       h('li', h('b', 'Linking does not work yet: '), 'it needs to write to the workbook, and the write version of the app is in development. The Link button only explains this; nothing is changed.'),
       h('li', h('b', 'Finding objects: '), 'each column can be filtered like in Connections, then searched with MiniLisa — only among what the filter keeps.'))));
+  const nrSlot = h('div.ctl.nr-slot');
+  const drawNR = () => {
+    const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;
+    fill(nrSlot, nrToggle(ui, 'hideNR', plural(nrR, 'risk') + ', ' + plural(nrT, 'threat') + ' hidden', () => { drawNR(); for (const s2 of SIDES) drawRows(s2); }));
+  };
+  drawNR();
   const head = viewHead(['Linker helper ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
-    'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.');
+    'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.', nrSlot);
   const view = h('div.view.lk-view', head, banner, lisaCard, bar, libHost, h('div.lk-main', half('L'), half('R')));
   lisaIndex(); drawLisa();
   for (const side of SIDES) { drawCtl(side); drawLq(side); drawDet(side); drawRows(side); }

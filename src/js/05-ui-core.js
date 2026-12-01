@@ -29,7 +29,7 @@ const state = {
     issues: { cats: new Set(), q: '', by: 'type' },
     /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
        type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
-    linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false,
+    linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
       flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
       lq: { L: { text: '', sim: null }, R: { text: '', sim: null } } },
   },

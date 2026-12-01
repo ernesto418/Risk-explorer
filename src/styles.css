@@ -546,3 +546,5 @@ button.focus-op:hover { border-color: currentColor; }
 .ws-act { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .ws-cur .fields { padding: 4px 16px; } .ws-cur-act { display: flex; gap: 8px; padding: 6px 16px 14px; flex-wrap: wrap; }
 .ws-body { display: flex; flex-direction: column; gap: 14px; }
+.lk-idx { border-top: 1px dashed var(--border); padding-top: 5px; } .lk-idx > .ico { color: var(--low); } .lk-idx .lk-err { display: inline-flex; align-items: center; gap: 4px; }
+code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }

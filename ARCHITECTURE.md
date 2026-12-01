@@ -58,9 +58,10 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
   SHA-256 (§14).
 - **Single HTML file** for users (`dist/risk-register-explorer.html`); sources stay modular in `src/`.
 - **Excel stays the database.** The app interprets it; it does not replace it.
-- **Nothing is modified by mistake.** Read-only by default; every disk write goes through one guarded function family
-  (§10); workbook edits are verified cell by cell (§11). Browser storage holds only the theme (localStorage) and the
-  workspaces the user saves explicitly (IndexedDB: names + read access to the workbook and the models folder, D27).
+- **Nothing is modified by mistake.** The workbook is never written in read-only mode; every disk write goes through
+  one guarded function family into `Risk Explorer save data/` of a folder the user picks, the only deletion is the
+  search index (§10); workbook edits are verified cell by cell (§11). Browser storage holds only the theme (localStorage)
+  and the workspaces the user saves explicitly (IndexedDB: names + read access to the workbook and the models folder, D27).
 - **English UI.** (The project owner communicates in Spanish; code, UI and docs are English.)
 - **Single user** on the workbook (no concurrent Excel co-authoring while the app writes).
 - Target browsers: current Edge/Chrome (write mode, the models folder and workspaces need the File System Access API);
@@ -86,7 +87,7 @@ src/js/07-views-b.js       views: mitigations, assumptions, components, connecti
 src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder
 src/js/07l-linker.js       Linker helper view (in development): two columns (filter, then MiniLisa), a details window on each side
 src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), Workspaces view
-src/js/07w-write.js        write mode: guarded disk writes, baselines, change logs, snapshot/diff
+src/js/07w-write.js        every disk write / delete: “Risk Explorer save data”, safeWrite, safeDelete, baselines, change logs, snapshot/diff
 src/js/07x-history.js      History view and per-object change history
 src/js/07y-export.js       Export to Excel (own XLSX writer)
 src/js/07z-edit.js         editing the workbook (change sets, XML patching, verification, forms)
@@ -321,7 +322,10 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    (`lkRelation`: risk–item by the risk’s “RMI ID” cell with its line, item–group by the group’s “RMI ID” cell,
    risk–assumption, risk–component, risk–threat, risk–group through items; every other pair through shared risks; same
    type = compare). **Link** has `aria-disabled` and only shows why it does not work: it calls no write function and
-   changes nothing (test F24). After reading a workbook again the open objects, the filters and “Similar to” are
+   changes nothing (test F24). **Hide not relevant** (`ui.hideNR`, on by default, D31): as in Connections, not-relevant
+   risks and threats whose risks are all not relevant leave the lists (`lkPool`), so the filters and MiniLisa only see
+   the visible objects, and highlights ignore links through hidden risks (`lkRelation(a, b, vis)`); the windows and the
+   bar still show the workbook as it is (test F28). After reading a workbook again the open objects, the filters and “Similar to” are
    remapped by type and ID.
    - *Column filter* (`lkCheck`, `lkFilter`, `lkUsable`; D28): only objects, content filters and saved searches of the
      column’s type. An ID of another type (`RMI-003` in a risk column), or a filter / saved search of another type, is
@@ -347,7 +351,17 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    message and nothing is loaded. Transformers.js gets its files through `env.fetch` answered from the folder
    (`new Response(file)`, no request), `allowRemoteModels`/caches off, one thread, no worker. Vectors are computed in
    batches after loading (progress in the MiniLisa card), one model call at a time (`lisa.queue`), again for every
-   workbook; nothing is stored. Status: off / checking / loading / indexing / ready / error (`lisa.listeners`).
+   workbook. Status: off / checking / loading / indexing / ready / error (`lisa.listeners`).
+   **Saved index** (D29; test F29): only when a folder was chosen for it (`saveRoot('index')`), also in read-only mode.
+   One file per workbook, `<workbook>.<stamp>.rre-index.json` in `Risk Explorer save data`: `{format, version: 1, created,
+   workbook: {name, sha256}, model: {name, sha256, dims}, objects: [{k: type:ID, h: SHA-256 of the embedded text,
+   v: base64 Float32}]}`. `lisaEmbedAll` hashes every text, reads the newest valid index of the workbook made with the
+   loaded model (`lisaReadIndex`; untrusted: format, version, model SHA-256, dimensions, size ≤ 64 MB and every vector
+   are checked, else it is ignored), reuses the vector of every unchanged text, gives a changed object its previous
+   vector (by type:ID) until the new one is computed, computes the rest, and then `lisaPersist` writes a new index unless
+   the saved one is up to date (same workbook SHA-256, nothing computed) and deletes the older index files of the
+   workbook with `safeDelete`; one that another program holds stays, is reported in the card and is deleted at a later
+   save. The workbook SHA-256 in the index tells whether it is up to date. Only the newest index of a workbook is kept.
 14. **workspaces** (`07s-workspaces.js`; D27) — a workspace = `{ id, name, created, updated, workbook: {name, handle},
    models: {name, handle} | null }` in IndexedDB `rre-workspaces` (store `workspaces`), nothing else. The database is
    created by the first Save only (listing checks `indexedDB.databases()` first); writes only in `wsWrite` (`wsPut`,
@@ -373,19 +387,40 @@ threats with only not-relevant risks are always “listed” (blank). Risk lists
 not-relevant risks last, marked (`nrTag`, `.rrow.nr`); group stat boxes show relevant values with the total in brackets
 (`relevanceStats`).
 
-## 10. Write mode, baselines and change logs (`07w-write.js`)
+## 10. Write mode, baselines, change logs and the saved search index (`07w-write.js`)
+
+**Everything the tool writes is in one folder, `Risk Explorer save data/`, inside a folder the user picks** (the
+workbook’s folder, the same repository; D29):
+
+| Kind (`SAFE_KINDS`) | Where | When | Deletable |
+|---|---|---|---|
+| `baselines` | `Risk Explorer save data/baselines/` | write mode only (`write.dir`) | no |
+| `change-logs` | `Risk Explorer save data/change-logs/` | write mode only | no |
+| `index` | `Risk Explorer save data/<workbook>.<YYYY-MM-DD_HHMMSS-mmm>.rre-index.json` | also read-only (`save.dir`, else `write.dir`) | **yes** (the only one) |
+| `readme` | `Risk Explorer save data/README.txt` | with the first file written there, once | no |
 
 Write mode (`write = { on, author, dir }`) is enabled with a name and a folder picked with `showDirectoryPicker`.
+The folder for the index (`save = { dir }`) is picked with `chooseSaveFolder` (Linker helper, “Save the index…”), also
+in read-only mode, after a warning that the index is as confidential as the original Excel files and must be kept in
+the same repository; if the opened workbook (same SHA-256) is not in the chosen folder, a second confirmation is asked.
+README.txt says what each file is and that the files are as confidential as the workbook; it is written once and never
+rewritten (test F29).
 
 **All disk writes go through `rawWrite()`, and only three guarded functions may call it** (enforced by test S2):
-- `safeWrite(kind, name, data)` — new file in `baselines/` or `change-logs/` only; name must match a generated
-  pattern; never the workbook name; **refuses existing files**; read-back hash check.
+- `safeWrite(kind, name, data)` — new file of a listed kind only, in its place in `Risk Explorer save data`; name must
+  match the kind’s generated pattern; never the workbook name; write-mode kinds only in write mode; **refuses existing
+  files**; read-back hash check; leaves README.txt with the first write.
 - `safeAppendLog(name, oldText, newObj)` — rewrites the current log only if the file is unchanged since read and the
   new content only **appends entries** (header and earlier entries must be identical).
 - `writeWorkbookFile(handle, bytes)` — the workbook, only the opened handle, only if the file on disk still has the
   hash loaded (`state.hash`); restores the original bytes if the write fails.
 
-**Baselines and logs.** *Create baseline* copies the workbook byte-for-byte to
+**The only deletion is `safeDelete(kind, name)`** (D30, tests S1, F29): only kinds marked `deletable` — today only
+`index` —, only a name of that kind, only a file directly in `Risk Explorer save data` (never a folder, the workbook, a
+baseline, a log or README.txt); `removeEntry` is not recursive. It fails, changing nothing, when another program holds
+the file. The only caller is `lisaPersist` (§9.13), after the newer index has been written.
+
+**Baselines and logs** (paths relative to `Risk Explorer save data/`). *Create baseline* copies the workbook byte-for-byte to
 `baselines/<YYYY-MM-DD_HHMMSS>_<workbook>.xlsx` (skipped if identical to the latest one) and **starts a new log**
 `change-logs/<stamp>_<author>.json` (schema 2): header with author, time, hashes, previous baseline and the object-level
 diff since it, plus `entries: []`. Every save from the editor appends `{type:'save', at, author, action, workbook
@@ -431,7 +466,9 @@ fields, onSubmit)` where `onSubmit` returns a `ChangeSet` or throws a user-reada
 
 ## 12. History (`07x-history.js`)
 
-Reads `baselines/` and `change-logs/` (read access is enough; a folder can be picked without write mode).
+Reads `Risk Explorer save data/baselines/` and `…/change-logs/` of write mode’s folder or of a folder picked for History
+(read access is enough; picking `Risk Explorer save data` itself also works). Folders at the old place (directly in the
+repository) are not read (owner: not in use).
 Log files are flattened into `hist.logs` entries (baseline headers and every save). Tabs: *Change logs* and
 *Compare baselines* (any two baselines or baseline vs current workbook, computed live with `diffSnapshots`).
 `historySection(o)` adds an object’s change history to its side panel. Old schema-1 logs remain readable.
@@ -450,7 +487,11 @@ The Connections export states the search as text and the definition of every `@n
 - No network: CSP + no fetch/XHR/WebSocket in our sources (test S1). Vendored code is not scanned by S1 but cannot reach
   the network because of the CSP; review it before adding (recipe 18.5). No `innerHTML`, `eval`, `new Function` (S1); cell text
   is rendered as text (test S5 with injection fixture).
-- Disk writes only via §10 guards; no delete API anywhere (`removeEntry` forbidden by S1).
+- Disk writes only via §10 guards; the only deletion is `safeDelete` for the search index (`removeEntry` allowed by S1
+  only there).
+- Files on disk: only in `Risk Explorer save data/` of a folder the user picks (§10). The saved search index is
+  derived from the workbook and is as confidential as it: the folder is chosen after a warning, should be the
+  workbook’s own folder (checked by name and SHA-256), and README.txt says so. A saved index is read as untrusted data.
 - WebAssembly: the CSP allows `'wasm-unsafe-eval'` only (S3), for ONNX Runtime. Its binary and the model come from a
   folder the user chooses, opened **read only**; both are accepted only with the pinned SHA-256 (`ENGINE_SHA256`,
   `MODEL_SHA256`) — any other file is refused (F26). The `.mjs` engine file of the folder is never executed; the engine
@@ -510,10 +551,13 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 | D26 | MiniLisa in the Linker helper: vendored algorithms + Transformers.js / ONNX Runtime (bundle built by `tools/vendor-minilisa.mjs`); CSP + `'wasm-unsafe-eval'` only; engine binary and model read from MiniLisa’s models folder, read only, accepted only with the pinned SHA-256 (otherwise refused); not a term of the logical search but a step after the filter, searching only among what the filter keeps (skipped while scoring); at most 40 results as in MiniLisa | Owner decisions (2026-12): vector search wanted (rules changed for it), folder like MiniLisa, “warn and refuse” other models, MiniLisa not combinable with AND/OR because with it the order of the factors changes the result. The engine’s JavaScript is vendored so no code from the folder runs; the CSP keeps refusing any other source. The bundle leaves out one unused class, the Mistral 3 one (`Mistral3` + `ForConditionalGeneration`, never written in one piece in this repository): GitHub secret scanning takes its 32-character name for a Mistral AI API key and refuses the push (owner decision; the plugin in `tools/vendor-minilisa.mjs` explains it and stops if the library changes). |
 | D27 | Workspaces: named, explicit saves of the browser’s read access to the risk workbook and the models folder, in IndexedDB; nothing else (no content, no view state); Chromium only | Owner decisions (2026-12): one click to reopen the files (only possible with stored handles), “for now only the files”, explicit Save / Update with confirmation, no write-mode folder. A second workbook will be one more source of the same record. |
 | D28 | Linker column filters use only the column’s own type; an ID or filter of another type is refused with a hint to use a content filter; the risk’s and the group’s “RMI ID” cell is an own attribute (so “Any attribute” contains RMI-003 finds the risks listing it — also in Connections) | Owner: the fields always come from the column’s module, and searching a risk’s attributes for RMI-003 must find the risks whose treatment lists it. |
+| D29 | Everything the tool writes goes into `Risk Explorer save data/` of a folder the user picks: baselines/ and change-logs/ (write mode), the MiniLisa index (one file per workbook, also in read-only mode, only the newest kept, reused by text hash, up to date when its workbook SHA-256 matches) and README.txt (written once). The folder for the index is chosen after a warning that it is as confidential as the workbook and belongs in the same repository | Owner decisions (2026-12): through safeWrite, one folder for all, the index directly in it, a README stating the confidentiality; read-only is fine because the workbook can never be touched; keep working with the previous index until the new one is ready; recompute only what changed. Old folders at the repository root are not read (not in use). |
+| D30 | A guarded deletion, `safeDelete`, that only accepts kinds listed as deletable — today only the search index | Owner: only one index version is kept, so the older one must go once the new one is ready and no other program holds it. Everything else stays append-only / never deleted. |
+| D31 | “Hide not relevant” also in the Linker helper (on by default), with the Connections rules | Owner: missing when the column filters were added. |
 
 ## 17. Known limitations and open points
 
-- No delete of objects (risk, item, group, assumption) from the app.
+- No delete of objects (risk, item, group, assumption) from the app; on disk the tool deletes only older search indexes.
 - Rewritten cells lose partial rich-text formatting (cell style kept).
 - New rows copy formulas only for Risk index / index after / reduction and the text formula columns (“Risk treatment
   option”, “Content”, “Groups”, “Assigned”); multi-cell array formulas are not copied.
@@ -524,7 +568,9 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 - Write mode, History folder access, the models folder and workspaces need Chromium (File System Access API).
 - MiniLisa: the meaning-based search is tested only with a fictional tiny model (the real model cannot be fetched in CI);
   the real model is checked by its pinned SHA-256 and was tested by MiniLisa. A newer engine or model needs new pins.
-  Vectors are recomputed for every workbook and session (nothing is stored), which takes a while on large workbooks.
+  Without a folder for the index, vectors are recomputed in every session. The folder for the index is not part of a
+  workspace (owner: only the workbook and the models folder for now), so it is chosen again in each session.
+  Duplicate IDs (C_DUP_ID) share one “previous vector” while their new ones are computed.
 - Workspaces keep handles, not paths: a moved or renamed file is not found again (the workspace says so); the stored
   names are visible to other local `file://` pages of the same browser.
 - Search: a saved search refers to objects by ID, so in another workbook it may not resolve (shown as “cannot be used

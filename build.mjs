@@ -15,8 +15,8 @@ const test = process.argv.includes('--test');
 /* The test build also accepts the fictional model of tests/fixtures/models (its SHA-256 is added to the pinned list). */
 const fixtureModel = join(root, 'tests/fixtures/models/busqueda/model_quantized.onnx');
 const fixturePin = test && existsSync(fixtureModel) ? 'MODEL_SHA256.push(' + JSON.stringify(createHash('sha256').update(readFileSync(fixtureModel)).digest('hex')) + ');\n' : '';
-const hook = test ? '\nwindow.__rre = { state: () => ({ M, state }), write, hist, safeWrite, EXPORTS, edit, snapshot, diffSnapshots,\n  Q: { qParse, exprToText, evalFocus, exprToggleOp, exprAdd, exprAtoms, filterSet, filterMatcher, fieldList, fieldValues, searchLib, libItemFrom, QX },\n'
-  + '  L: { lisa, lisaSearch, lisaText, lisaEmbed, lisaIndex, lkFilter, lkUsable, ENGINE_SHA256, MODEL_SHA256 }, W: { wsAll } };\n' + fixturePin : '';
+const hook = test ? '\nwindow.__rre = { state: () => ({ M, state }), write, save, hist, safeWrite, safeDelete, EXPORTS, edit, snapshot, diffSnapshots,\n  Q: { qParse, exprToText, evalFocus, exprToggleOp, exprAdd, exprAtoms, filterSet, filterMatcher, fieldList, fieldValues, searchLib, libItemFrom, QX },\n'
+  + '  L: { lisa, lisaSearch, lisaText, lisaEmbed, lisaIndex, lisaPersist, lisaReadIndex, lisaDecode, lkFilter, lkUsable, ENGINE_SHA256, MODEL_SHA256 }, W: { wsAll } };\n' + fixturePin : '';
 // Third-party code (optional): src/vendor/*.js and *.css are inlined BEFORE the app, so the output stays one offline file.
 // Vendor scripts run as classic scripts (UMD/IIFE builds put their API on globalThis); '</script' inside them is escaped.
 const vdir = join(root, 'src/vendor');
