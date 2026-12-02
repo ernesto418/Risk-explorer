@@ -88,7 +88,8 @@ src/js/06-views-a.js       views: overview, risk matrix, risks, threats
 src/js/07-views-b.js       views: mitigations, assumptions, components, connections, issues
 src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder
 src/js/07l-linker.js       Linker view (in development): two columns (filter, then MiniLisa), a details window on each side
-src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), Workspaces view
+src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), wsPanel()
+src/js/07t-settings.js     Settings page: the MiniLisa card (models folder, saved index; lisaCard) and the workspaces
 src/js/07w-write.js        every disk write / delete: “Risk Explorer save data”, safeWrite, safeDelete, baselines, change logs, snapshot/diff
 src/js/07x-history.js      History view and per-object change history
 src/js/07y-export.js       Export to Excel (own XLSX writer)
@@ -107,7 +108,7 @@ dist/                      built single file (committed for users)
 - `node build.mjs` reads every `src/js/*.js` **in alphabetical order**, concatenates them into one
   `(() => { "use strict"; … })()` and inlines it with `styles.css` into `index.template.html`.
   Consequences: all files share one scope (top-level `const`/`function` are visible to later files); **the file name
-  decides load order** (`04-model` < `04r-reqs` < `05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
+  decides load order** (`04-model` < `04r-reqs` < `05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07t-settings` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
   may only use what earlier files defined; functions may reference later files because they run after start-up.
 - Before the app, `build.mjs` inlines **`src/vendor/*.js`** (alphabetical, classic-script scope, each ends with `;`;
   `</script` is escaped) and **`src/vendor/*.css`**. Vendor scripts run first and expose their API on `globalThis`;
@@ -341,9 +342,15 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      deleted; a saved search cannot refer to itself (checked when saving and when evaluating).
    - After reading a workbook again the focus is remapped by type and ID (`exprRemap`); missing objects are dropped.
 
-12. **linker** – **Linker, in development** (`07l-linker.js`, state `state.ui.linker`; D25). A notice says that it
-   is a first version and that linking does not work (the write version is in development); the navigation marks it
-   “dev”. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
+12. **linker** – **Linker, in development** (`07l-linker.js`, state `state.ui.linker`; D25, D35). The title and the
+   navigation are tagged “in development” (no banner); a line next to the title gives the MiniLisa status
+   (`lisaStatusText`, link to Settings). **Layout** (D35): one panel per column at the top, side by side over the full
+   width (`.lk-find`: type selector, filter tools, focus bar, search editor, library, MiniLisa row); a chevron folds a
+   panel to one summary line (`ui.fold[side]`, the filter still applies); the library opens inside the panel of its
+   column, compact (`api.compact`: the note in a tooltip, lists of at most 168 px that scroll), one at a time; then the
+   link bar; then `[left details | handle | left list | right list | handle | right details]` (`.lk-main`). The
+   handles (`.lk-resize`, role separator) set the width of their details window by dragging or with ← → (24 px),
+   260–980 px, kept in `ui.detW` while the tab is open; hidden without a window. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
    the objects of that type (removed items excluded, not-relevant risks marked), found in two optional steps:
    **1. filter** — a search of the column’s own type, made of the Connections pieces (`flowSearchMini`, `flowSearchRow`,
    `flowFocusBar`, `flowLibrary`, `filterDialog`) with the column’s own `ui` (`flt[side]`) and an `api` (IDs `lk-L-…` /
@@ -412,12 +419,12 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    nothing else; `save` = the folder chosen for the search index (§10). The database is
    created by the first Save only (listing checks `indexedDB.databases()` first); writes only in `wsWrite` (`wsPut`,
    `wsDel`; test S7). Save needs the browser’s access to the workbook (`state.handle`: opened with Open… or dropped;
-   the file-input fallback has none). Open (`wsOpen`, on the welcome screen “Recent workspaces” or the Workspaces page)
+   the file-input fallback has none). Open (`wsOpen`, on the welcome screen “Recent workspaces” or the Settings page)
    asks every permission in the same click — read for the workbook (required) and the models folder, read and write
    for the index folder through `reuseSaveFolder` (07w-write.js, the only other place that asks for write access) —,
    sets the index folder first, reads the workbook with `getFile()` → `loadFile`, then loads the models folder in the
    background, so the saved index is read and reused (test F27). A folder that is not allowed is reported and left out
-   (click Open again); `state.ws` = the current one. The Workspaces page also shows and chooses the index folder. Update (confirmation) replaces the two
+   (click Open again); `state.ws` = the current one. The Settings page (07t-settings.js) holds the workspaces (`wsPanel`) under the MiniLisa card, which loads the models folder and chooses the index folder. Update (confirmation) replaces the two
    sources, Rename (unique names, any case), Delete (confirmation; the files are not touched). Chromium only.
 
 **Hide removed** (`removedToggle`, `state.ui.mit.hideRemoved`, on by default) exists only in the Mitigations items tab:
@@ -449,7 +456,7 @@ workbook’s folder, the same repository; D29):
 | `readme` | `Risk Explorer save data/README.txt` | with the first file written there, once | no |
 
 Write mode (`write = { on, author, dir }`) is enabled with a name and a folder picked with `showDirectoryPicker`.
-The folder for the index (`save = { dir }`) is picked with `chooseSaveFolder` (Linker, “Save the index…”), also
+The folder for the index (`save = { dir }`) is picked with `chooseSaveFolder` (Settings, “Save the index…”), also
 in read-only mode, after a warning that the index is as confidential as the original Excel files and must be kept in
 the same repository; if the opened workbook (same SHA-256) is not in the chosen folder, a second confirmation is asked.
 README.txt says what each file is and that the files are as confidential as the workbook; it is written once and never
@@ -611,6 +618,7 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 | D32 | External **requirements** from a separate workbook: only sheets starting with “HENSOLDT Secure SW req.” (not the one called exactly so), header by names (row 3 from B3; the first word of five headers is unknown and ignored); object type `req`, kept across reloads of the risk workbook; links n:n with mitigation items prepared (`req.rmis`, `rmi.reqs`) but empty — the workbook has no links yet; Connections column right of the groups; a column type of the Linker; indexed by MiniLisa with its own saved index file per requirements workbook; one more file of a workspace | Owner request (2026-12): “the important part is the Linker, where the requirements column can be chosen”; the column right of RMG although it has no direct link to groups, “it will be solved when the column positions become flexible”. Own index file: one index per workbook (D29) and the requirements’ vectors are reused with any risk workbook. Requirements are not part of baselines, logs or History (they are not the risk workbook). |
 | D33 | The Linker helper is called **Linker**. The black explanation box (tooltip, `data-tip`) appears only after the mouse rests 0.5 s on an element (`TIP_DELAY`; at once for keyboard focus) and never on the objects of the Connections columns and the Linker lists (`TIP_NONE` = `.fnode, .lk-row`, children included) | Owner (2026-12): the box covered the neighbouring objects while moving over the columns and appeared too eagerly elsewhere. |
 | D34 | The requirements’ **Main category** and **Sub-category** are list attributes: the content filter offers their lists (`REQ_MAIN_CATEGORIES`: 6 main categories, `REQ_SUB_CATEGORIES`: 16 sub-categories, the owner's lists) and then the other values of the workbook (marked “not in the list”) with **is one of** / **is not one of** (`FILTER_OPS` with `pick`, filter field `values`, any case); the text conditions stay available. Values outside the lists are not reported as findings | Owner request (2026-12): choose the category instead of typing it (first list given was the sub-categories, corrected). “Requirement categories” at the top of the owner's list read as its title, not a category. No finding for other values, since the owner did not ask for a check. |
+| D35 | **Settings page** for the MiniLisa card (models folder, saved index) and the workspaces (no Workspaces page any more); the Linker loses its development banner and its MiniLisa card (one status line instead) and gets column panels above the lists (full half width, foldable), the library compact inside the panel of its column, and details windows whose width is dragged | Owner request (2026-12): the page was cluttered, the column filters too narrow next to the lists, the library too long; sections should open and close as needed. The widths and folds are kept in memory only (browser storage stays as in D23 / D27). |
 
 ## 17. Known limitations and open points
 

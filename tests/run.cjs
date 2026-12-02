@@ -44,7 +44,7 @@ const INIT = () => {
   window.showDirectoryPicker = async () => root();
 };
 const SD = 'Risk Explorer save data/'; // every file the tool writes is in this folder
-const VIEWS = ['overview', 'matrix', 'risks', 'threats', 'mitigations', 'assumptions', 'components', 'connections', 'linker', 'workspaces', 'history', 'issues'];
+const VIEWS = ['overview', 'matrix', 'risks', 'threats', 'mitigations', 'assumptions', 'components', 'connections', 'linker', 'history', 'issues', 'settings'];
 const nav = async (page, v) => { await page.evaluate((x) => { location.hash = '#/' + x; }, v); await page.waitForTimeout(150); };
 const load = async (page, url, file) => { await page.goto(url); await page.setInputFiles('#file-input', file); await page.waitForSelector('.topbar', { timeout: 8000 }); };
 
@@ -531,8 +531,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
   await test('F24', 'Linker (in development): two columns of chosen types; the left column opens details on the left, the right one on the right, both open at once; links stay in their window; Link changes nothing and says why', async () => {
     await lkReset();
     await nav(page, 'overview'); await nav(page, 'linker'); await page.waitForTimeout(200);
-    const dev = await page.textContent('#lk-dev');
-    assert(/In development/.test(dev) && /write version of the app is in development/.test(dev) && /MiniLisa/.test(dev), 'development notice: ' + dev);
+    eq([await page.locator('#lk-dev').count(), await page.locator('.view-head .tag.dev').count(), /MiniLisa: words only/.test(await page.textContent('#lk-lisa-mini'))], [0, 1, true], 'no development banner; the title is tagged; one line of MiniLisa status');
     assert((await page.textContent('.nav-i[data-view="linker"]')).includes('dev'), 'navigation marks the page as in development');
     const P = await page.evaluate(() => { const { M } = window.__rre.state(), r = M.risks.find((x) => !x.notRelevant && x.threat && x.items.length && M.risks.filter((y) => y.id === x.id).length === 1); const m = r.items[0].rmi, other = M.rmis.find((x) => !r.items.some((i) => i.rmi === x));
       return { nR: M.risks.filter((x) => !x.notRelevant).length, nM: M.rmis.length, nG: M.groups.length, r: r.id, m: m.id, line: r.items[0].line, other: other.id, threat: r.threat.id, g: M.groups[0].id }; });
@@ -752,6 +751,40 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq(lib, { op: 'isnot', values: ['Authentication', 'Logging', 'Data Protection'], again: true, bad: [null, null, null, null] }, 'library entry: the chosen values; loaded again unchanged; invalid entries refused (no value, not text, a field without a list)');
     await lkReset(); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
   });
+  await test('F35', 'Settings page holds MiniLisa (models folder, saved index) and the workspaces; the Linker: no banner, column panels above the lists (wider), foldable, the library compact inside its panel, details windows resizable (drag, keys, limits)', async () => {
+    eq(await page.evaluate(() => [...document.querySelectorAll('.nav-i')].map((a) => a.dataset.view).filter((v) => /settings|workspaces/.test(v))), ['settings'], 'navigation: Settings, no separate Workspaces');
+    await nav(page, 'settings'); await page.waitForTimeout(200);
+    eq([await page.locator('#set-lisa #set-load-models').count(), await page.locator('#set-save-index').count(), await page.locator('#ws-panel').count()], [1, 1, 1], 'Settings: the MiniLisa card and the workspaces');
+    await lkReset(); await nav(page, 'linker'); await page.waitForTimeout(250);
+    eq([await page.locator('#set-lisa').count(), await page.locator('#lk-dev').count(), await page.locator('#lk-lisa-mini').count()], [0, 0, 1], 'Linker: no MiniLisa card, no banner, one status line');
+    const rid = await page.evaluate(() => window.__rre.state().M.risks.find((r) => !r.notRelevant).id);
+    await page.click('#lk-rows-L .lk-row >> nth=0'); await page.click('#lk-rows-R .lk-row >> nth=0'); await page.waitForTimeout(200);
+    const box = (sel) => page.locator(sel).boundingBox();
+    const [pl, pr, rl, cl] = [await box('#lk-panel-L'), await box('#lk-panel-R'), await box('#lk-rows-L'), await box('.lk-col-left')];
+    assert(Math.abs(pl.y - pr.y) < 2 && pl.y + pl.height < rl.y && pl.width > cl.width + 50, 'panels side by side, above the lists and wider than a list: ' + JSON.stringify([pl, cl]));
+    /* fold: one line with what is applied */
+    await lkFlt('L', rid); await page.click('#lk-fold-L'); await page.waitForTimeout(100);
+    eq([await page.locator('#lk-panel-b-L').isVisible(), await page.locator('#lk-sum-L').isVisible(), (await page.textContent('#lk-sum-L')).includes(rid), await page.getAttribute('#lk-fold-L', 'aria-expanded')], [false, true, true, 'false'], 'folded: only the summary of the filter');
+    eq(await page.locator('#lk-rows-L .lk-row').count(), 1, 'the folded filter still applies');
+    await page.click('#lk-fold-L'); eq(await page.locator('#lk-panel-b-L').isVisible(), true, 'unfolded'); await lkFlt('L', '');
+    /* the library opens inside the panel of its column, compact */
+    await page.click('#lk-R-lib-btn'); await page.waitForSelector('#lk-R-lib');
+    eq(await page.evaluate(() => { const l = document.querySelector('#lk-R-lib'), list = l.querySelector('.lib-list'); return [!!l.closest('#lk-panel-R'), l.classList.contains('compact'), list ? getComputedStyle(list).maxHeight : '168px', !!l.querySelector('.lib-info'), document.querySelectorAll('.libp').length]; }),
+      [true, true, '168px', true, 1], 'library: in the right panel, compact (short scrolling lists, the note in a tooltip), one at a time');
+    await page.click('#lk-R-lib-btn'); eq(await page.locator('.libp').count(), 0, 'library closed');
+    /* resizing the details windows */
+    const w = (side) => page.evaluate((x) => document.querySelector('#lk-det-' + x).getBoundingClientRect().width, side);
+    const wl0 = await w('L'), h = await box('#lk-resize-L');
+    await page.mouse.move(h.x + h.width / 2, h.y + 40); await page.mouse.down(); await page.mouse.move(h.x + h.width / 2 + 120, h.y + 40, { steps: 6 }); await page.mouse.up();
+    assert(Math.abs((await w('L')) - (wl0 + 120)) <= 2, 'dragging the left handle 120 px to the right widens the left window: ' + wl0 + ' -> ' + await w('L'));
+    const wr0 = await w('R'); await page.focus('#lk-resize-R'); await page.keyboard.press('ArrowLeft');
+    eq(Math.round(await w('R')) - Math.round(wr0), 24, 'arrow key toward the lists widens the right window');
+    await page.mouse.move(h.x + 125, h.y + 40); await page.mouse.down(); await page.mouse.move(h.x - 900, h.y + 40, { steps: 4 }); await page.mouse.up();
+    eq([Math.round(await w('L')), await page.getAttribute('#lk-resize-L', 'aria-valuenow')], [260, '260'], 'not narrower than 260 px');
+    await page.click('#lk-det-L .lk-close'); eq(await page.locator('#lk-resize-L').isVisible(), false, 'no handle without a window');
+    await page.evaluate(() => { const u = window.__rre.state().state.ui.linker; u.detW = { L: 440, R: 440 }; u.fold = { L: false, R: false }; });
+    await lkReset(); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
+  });
   await test('F6', 'Invalid files give a clear message and leave the tool usable', async () => {
     for (const [f, rx] of [['not-a-workbook.xlsx', /not an Excel/], ['encrypted.xlsx', /encrypted|legacy/], ['other-workbook.xlsx', /no risk analysis sheet/]]) { await page.goto(FILE_T); await page.setInputFiles('#file-input', fx(f)); await page.waitForSelector('.toast.error', { timeout: 5000 }); assert(rx.test(await page.locator('.toast.error').first().textContent()), 'message for ' + f); }
     await load(page, FILE_T, fx('sample.xlsx')); eq(page.errors, [], 'script errors');
@@ -778,7 +811,9 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     await putFile('modelos/runtime/ort-wasm-simd-threaded.asyncify.wasm', (over && over.wasm) || fs.readFileSync(ENGINE));
   };
   const lisaWait = async () => { await lp.waitForFunction(() => ['ready', 'error'].includes(window.__rre.L.lisa.status), null, { timeout: 90000 }); return lp.evaluate(() => ({ status: window.__rre.L.lisa.status, msg: window.__rre.L.lisa.msg })); };
-  const loadModels = async () => { await lp.click('#lk-load-models'); await lp.waitForTimeout(100); return lisaWait(); };
+  /* the models folder and the index folder are chosen on the Settings page; the helpers go there and come back */
+  const viaSettings = async (fn) => { const back = await lp.evaluate(() => location.hash); await nav(lp, 'settings'); const r = await fn(); if (back !== '#/settings') { await lp.evaluate((x) => { location.hash = x; }, back); await lp.waitForTimeout(150); } return r; };
+  const loadModels = () => viaSettings(async () => { await lp.click('#set-load-models'); await lp.waitForTimeout(100); return lisaWait(); });
   const rowsR = () => lp.evaluate(() => [...document.querySelectorAll('#lk-rows-R .lk-row .lk-row-id')].map((e) => e.textContent));
   const rowsAre = async (exp) => { await lp.waitForFunction((x) => JSON.stringify([...document.querySelectorAll('#lk-rows-R .lk-row .lk-row-id')].map((e) => e.textContent)) === JSON.stringify(x), exp, { timeout: 10000 }).catch(() => null); return rowsR(); };
   await test('F26', 'MiniLisa: models folder read only, accepted only with the pinned engine and model (others refused); keywords + meaning skip the objects not considered while scoring; filter first, then MiniLisa; “Similar to” the other window', async () => {
@@ -791,7 +826,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     r = await loadModels(); assert(r.status === 'error' && /^Refused/.test(r.msg) && /not the expected engine/.test(r.msg), 'another engine refused: ' + r.msg);
     eq(await lp.evaluate(() => window.__rre.L.lisa.model), null, 'nothing loaded after a refusal');
     await putModels(); r = await loadModels(); eq(r.status, 'ready', 'pinned engine and model loaded (' + r.msg + ')');
-    const idx = await lp.evaluate(() => { const L = window.__rre.L.lisa, { M } = window.__rre.state(); return { dims: L.dims, docs: L.docs.length, all: [...L.has].every(Boolean), n: M.risks.length + M.rmis.length + M.groups.length + M.threats.length + M.assumptions.length + M.components.length, status: document.querySelector('#lk-lisa-status').dataset.status }; });
+    const idx = await lp.evaluate(() => { const L = window.__rre.L.lisa, { M } = window.__rre.state(); return { dims: L.dims, docs: L.docs.length, all: [...L.has].every(Boolean), n: M.risks.length + M.rmis.length + M.groups.length + M.threats.length + M.assumptions.length + M.components.length, status: window.__rre.L.lisa.status }; });
     eq(idx, { dims: 32, docs: idx.n, all: true, n: idx.n, status: 'ready' }, 'one vector for every object of the workbook');
     /* the restriction: only the 6 items least similar to the query are considered */
     const q = 'encrypt telemetry payloads';
@@ -823,9 +858,9 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq(lp.errors, [], 'script errors');
   });
   await test('F27', 'Workspaces (Chrome / Edge): Save keeps only the browser’s access to the workbook, the models folder and the index folder (IndexedDB); Open reopens them and the saved index is reused; Rename, Update and Delete; nothing else stored, nothing written', async () => {
-    await nav(lp, 'workspaces'); await lp.waitForSelector('#ws-save');
+    await nav(lp, 'settings'); await lp.waitForSelector('#ws-save');
     eq(await lp.evaluate(async () => (await indexedDB.databases()).map((d) => d.name)), [], 'nothing stored before Save');
-    await lp.click('#ws-save-index'); await lp.waitForSelector('#save-warn'); await lp.click('#save-choose');
+    await lp.click('#set-save-index'); await lp.waitForSelector('#save-warn'); await lp.click('#save-choose');
     await lp.waitForFunction(() => window.__rre.L.lisa.saved, null, { timeout: 30000 }); await lp.waitForSelector('#ws-list, .ws-body .empty');
     await lp.click('#ws-save'); await lp.fill('#ws-name', 'Test WS'); await lp.click('#ws-ok'); await lp.waitForSelector('#ws-list .ws-row');
     const recs = () => lp.evaluate(async () => (await window.__rre.W.wsAll()).map((w) => ({ name: w.name, wb: w.workbook.name, file: w.workbook.handle.kind, reqs: w.reqs, models: w.models ? w.models.handle.kind : null, save: w.save ? w.save.handle.kind : null, keys: Object.keys(w).sort(), updated: w.updated })));
@@ -836,7 +871,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     const r = await lisaWait(); eq(r.status, 'ready', 'models folder loaded again from the workspace (' + r.msg + ')');
     eq(await lp.evaluate(() => { const L = window.__rre.L.lisa; return [!!window.__rre.save.dir, L.reused === L.docs.length, L.computed]; }), [true, true, 0], 'index folder reopened from the workspace: the saved index is reused, nothing computed');
     eq(await lp.evaluate(() => [window.__rre.state().M.file.name, window.__rre.state().state.ws.name, window.__rre.L.lisa.docs.length > 0]), ['workbook.xlsx', 'Test WS', true], 'workbook opened from the workspace');
-    await nav(lp, 'workspaces'); await lp.waitForSelector('#ws-list .ws-row.cur');
+    await nav(lp, 'settings'); await lp.waitForSelector('#ws-list .ws-row.cur');
     await lp.click('#ws-list [data-act="rename"]'); await lp.fill('#ws-name', 'Renamed WS'); await lp.click('#ws-ok'); await lp.waitForTimeout(400);
     await lp.click('#ws-save'); await lp.fill('#ws-name', 'renamed ws'); await lp.waitForTimeout(100);
     eq([/already a workspace/.test(await lp.textContent('#ws-err')), await lp.locator('#ws-ok').isDisabled()], [true, true], 'names are unique (any case)'); await lp.keyboard.press('Escape'); await lp.waitForTimeout(150);
@@ -853,7 +888,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     const st = () => lp.evaluate(() => { const L = window.__rre.L.lisa; return { status: L.status, reused: L.reused, computed: L.computed, saved: L.saved, note: L.idxNote, docs: L.docs.length }; });
     const waitIdx = () => lp.waitForFunction(() => { const L = window.__rre.L.lisa; return L.status === 'ready' && (L.saved || L.idxNote); }, null, { timeout: 60000 });
     const session = async () => { await lp.goto(URL_T); await lp.click('.welcome .drop'); await lp.waitForSelector('.topbar', { timeout: 8000 }); await nav(lp, 'linker'); };
-    const chooseFolder = async () => { await lp.click('#lk-save-index'); await lp.waitForSelector('#save-warn'); const w = await lp.textContent('#save-warn'); await lp.click('#save-choose'); await lp.waitForTimeout(300); return w; };
+    const chooseFolder = () => viaSettings(async () => { await lp.click('#set-save-index'); await lp.waitForSelector('#save-warn'); const w = await lp.textContent('#save-warn'); await lp.click('#save-choose'); await lp.waitForTimeout(300); return w; });
     await LT('clear'); await putFile('workbook.xlsx', fs.readFileSync(fx('sample.xlsx'))); await putModels(); await lp.evaluate(() => { window.__spy.writes = []; window.__spy.removes = []; });
     /* 1. read-only, models first, then the folder: the index is computed and saved */
     await session(); eq(await lp.evaluate(() => window.__rre.write.on), false, 'read-only mode'); await loadModels();
@@ -883,7 +918,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     await lp.evaluate(() => { window.__failRemove = true; window.__rre.L.lisa.saved = null; window.__rre.L.lisa.idxNote = ''; /* a stale note would end waitIdx at once */ }); await putFile('workbook.xlsx', fs.readFileSync(fx('sample.xlsx'))); await lp.click('#reload-btn'); await waitIdx();
     const s4 = await st(), idx4 = (await tree()).filter((k) => k.endsWith('.rre-index.json'));
     assert(idx4.length === 2 && /could not be deleted yet/.test(s4.note) && s4.saved.fresh, 'held index kept and reported: ' + JSON.stringify(s4) + ' ' + idx4);
-    assert(/could not be deleted yet/.test(await lp.textContent('#lk-idx-note')), 'shown in the MiniLisa card');
+    assert(/could not be deleted yet/.test(await viaSettings(() => lp.textContent('#set-idx-note'))), 'shown in the MiniLisa card (Settings)');
     await lp.evaluate(() => { window.__failRemove = false; window.__rre.L.lisa.saved = null; window.__rre.L.lisa.idxNote = ''; /* a stale note would end waitIdx at once */ }); await lp.click('#reload-btn'); await waitIdx();
     const idx5 = (await tree()).filter((k) => k.endsWith('.rre-index.json')), s5 = await st();
     eq([idx5.length, s5.note, s5.computed], [1, '', 0], 'released: the older index deleted, the newest kept (and reused)');
@@ -901,7 +936,7 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     const st = () => lp.evaluate(() => { const L = window.__rre.L.lisa; return { docs: L.docs.length, reqs: L.docs.filter((d) => d.o.type === 'req').length, all: !!L.has && [...L.has].every(Boolean), reused: L.reused, computed: L.computed, by: L.computedBy, saved: L.saved, savedReq: L.savedReq, note: L.idxNote }; });
     const waitIdx = () => lp.waitForFunction(() => { const L = window.__rre.L.lisa; return L.status === 'ready' && ((L.saved && L.savedReq) || L.idxNote); }, null, { timeout: 60000 });
     const session = async () => { await lp.goto(URL_T); await lp.click('.welcome .drop'); await lp.waitForSelector('.topbar', { timeout: 8000 }); await lp.click('#req-open'); await lp.waitForSelector('#req-chip', { timeout: 8000 }); await nav(lp, 'linker'); };
-    const chooseFolder = async () => { await lp.click('#lk-save-index'); await lp.waitForSelector('#save-warn'); await lp.click('#save-choose'); await lp.waitForTimeout(300); };
+    const chooseFolder = () => viaSettings(async () => { await lp.click('#set-save-index'); await lp.waitForSelector('#save-warn'); await lp.click('#save-choose'); await lp.waitForTimeout(300); });
     await LT('clear'); await putFile('workbook.xlsx', fs.readFileSync(fx('sample.xlsx'))); await putFile('requirements.xlsx', fs.readFileSync(fx('requirements.xlsx'))); await putModels();
     await lp.evaluate(() => { window.__spy.writes = []; window.__spy.removes = []; });
     /* 1. both workbooks, the folder, the models: one index file per workbook */
@@ -914,7 +949,8 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     const cont = await lp.evaluate(async ([a, b]) => { const A = JSON.parse(await window.__t.read(a)), B = JSON.parse(await window.__t.read(b)), S = window.__rre.state().state, RQ = window.__rre.R.RQ;
       return { aReq: A.objects.some((x) => x.k.startsWith('req:')), aWb: A.workbook.sha256 === S.hash, bAll: B.objects.every((x) => x.k.startsWith('req:')), bN: B.objects.length, bWb: [B.workbook.name, B.workbook.sha256 === RQ.hash], fmt: [B.format, B.version] }; }, [wbIdx[0], rqIdx[0]]);
     eq(cont, { aReq: false, aWb: true, bAll: true, bN: REQ_EXP.length, bWb: ['requirements.xlsx', true], fmt: ['risk-register-explorer/search-index', 1] }, 'the risk index holds no requirement; the requirements index holds exactly the requirements and the SHA-256 of the requirements workbook');
-    assert(/\+ requirements:/.test(await lp.textContent('#lk-idx-status')) && (await lp.textContent('#lk-idx-req')) === rqIdx[0].slice(SD.length), 'the MiniLisa card names both index files');
+    const card = await viaSettings(async () => [await lp.textContent('#set-idx-status'), await lp.textContent('#set-idx-req')]);
+    assert(/\+ requirements:/.test(card[0]) && card[1] === rqIdx[0].slice(SD.length), 'the MiniLisa card (Settings) names both index files');
     /* “Similar to” a mitigation item in the left window: the requirements by meaning */
     await lp.selectOption('#lk-type-L', 'rmi'); await lp.selectOption('#lk-type-R', 'req'); await lp.waitForTimeout(200);
     const mfa = await lp.evaluate(() => window.__rre.state().M.rmis.find((m) => /multi-factor/i.test(m.text)).id);
@@ -936,14 +972,14 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq(s.writes.filter((n) => n !== 'README.txt'), [t3.find((k) => k.endsWith('.rre-req-index.json')).slice(SD.length)], 'written: only the new requirements index');
     eq(s.removes, [rqIdx[0].slice(SD.length)], 'deleted: only the older requirements index');
     /* 4. a workspace keeps the requirements workbook and opens it again */
-    await nav(lp, 'workspaces'); await lp.waitForSelector('#ws-save'); await lp.click('#ws-save'); await lp.fill('#ws-name', 'Req WS'); await lp.click('#ws-ok'); await lp.waitForSelector('#ws-list .ws-row');
+    await nav(lp, 'settings'); await lp.waitForSelector('#ws-save'); await lp.click('#ws-save'); await lp.fill('#ws-name', 'Req WS'); await lp.click('#ws-ok'); await lp.waitForSelector('#ws-list .ws-row');
     eq(await lp.evaluate(async () => (await window.__rre.W.wsAll()).map((w) => [w.name, w.reqs && w.reqs.name, w.reqs && w.reqs.handle.kind, Object.keys(w).sort().join()])), [['Req WS', 'requirements.xlsx', 'file', 'created,id,models,name,reqs,save,updated,workbook']], 'workspace: the requirements workbook is one more file of the record');
     await lp.goto(URL_T); await lp.waitForSelector('#ws-recent .ws-row', { timeout: 8000 });
     assert((await lp.textContent('#ws-recent .ws-row')).includes('requirements.xlsx'), 'recent workspace names the requirements workbook');
     await lp.click('#ws-recent .ws-row [data-act="open"]'); await lp.waitForSelector('#req-chip', { timeout: 8000 });
     const r = await lisaWait(); eq(r.status, 'ready', 'models loaded from the workspace');
     eq(await lp.evaluate(() => { const L = window.__rre.L.lisa; return [window.__rre.R.RQ.model.file.name, window.__rre.state().M.reqs.length, L.reused === L.docs.length, L.computed]; }), ['requirements.xlsx', REQ_EXP.length, true, 0], 'opened from the workspace: requirements read, every vector reused');
-    await nav(lp, 'workspaces'); await lp.waitForSelector('#ws-list .ws-row'); await lp.click('#ws-list [data-act="delete"]'); await lp.click('#confirm-ok'); await lp.waitForTimeout(300);
+    await nav(lp, 'settings'); await lp.waitForSelector('#ws-list .ws-row'); await lp.click('#ws-list [data-act="delete"]'); await lp.click('#confirm-ok'); await lp.waitForTimeout(300);
     eq(await lp.evaluate(() => [window.__spy.writes, window.__spy.removes]), [[], []], 'opening the workspace writes and deletes nothing');
     eq([lp.reqs.filter((u) => !u.startsWith(URL_T)), lp.errors], [[], []], 'no request, no script error');
   });

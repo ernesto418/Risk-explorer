@@ -13,9 +13,9 @@ const NAV = [
   { key: 'components', label: 'Components', icon: 'component', count: () => M.components.length },
   { key: 'connections', label: 'Connections', icon: 'flow' },
   { key: 'linker', label: 'Linker', icon: 'link', dev: true },
-  { key: 'workspaces', label: 'Workspaces', icon: 'workspace' },
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'issues', label: 'Errors & warnings', icon: 'issues', count: () => M.issues.length },
+  { key: 'settings', label: 'Settings', icon: 'settings' }, // MiniLisa (models folder, saved index) and workspaces
 ];
 
 function logo(size) {

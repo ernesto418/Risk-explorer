@@ -10,7 +10,7 @@
   'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
   MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EJYBA4PWxiviEYJNKMn9MwQxyJ0tpStxZHvxpfeqJ7o=' 'wasm-unsafe-eval'; style-src 'sha256-3kFoBcaEVvmQMB2/mFLcu67CN7MclyL/FTaMDofTOq0='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0yY6VYOu12gBW5h7CBK/BKXP13XXbNLF+Qy+TzpmcZI=' 'wasm-unsafe-eval'; style-src 'sha256-rV1cMQiFKVbaqGzWkEKrBvZsFAfVAsapy6suxIvxFAM='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>
@@ -496,10 +496,6 @@ button.focus-op:hover { border-color: currentColor; }
 .nav-dev { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 5px; color: var(--i-warning); border: 1px solid color-mix(in srgb, var(--i-warning) 45%, transparent); }
 .tag.dev { vertical-align: middle; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: color-mix(in srgb, var(--medium) 20%, var(--surface)); color: color-mix(in srgb, var(--i-warning) 70%, var(--text)); }
 .view.lk-view { max-width: 1900px; }
-.lk-dev { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 10px; font-size: 13px; color: var(--text-2);
-  background: color-mix(in srgb, var(--medium) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--i-warning) 40%, transparent); }
-.lk-dev > .ico { color: var(--i-warning); margin-top: 1px; } .lk-dev b { color: var(--text); } .lk-dev ul { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
-.lk-dev li::before { content: "· "; color: var(--muted); }
 .lk-bar { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
 .lk-bar-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .lk-arrow { color: var(--muted); display: inline-flex; }
 .lk-empty { padding: 3px 8px; border: 1px dashed var(--border-2); border-radius: 7px; }
@@ -507,19 +503,33 @@ button.focus-op:hover { border-color: currentColor; }
 .lk-rel { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; }
 .lk-rel.on > .ico { color: var(--low); } .lk-rel.off > .ico, .lk-rel > .ico { color: var(--muted); }
 .lk-msg { color: var(--text-2); } .lk-msg > .ico { color: var(--i-warning); }
-.lk-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.lk-half { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
-.lk-col { flex: 1 1 220px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; }
-.lk-half.has-det .lk-col { flex: 0 1 230px; min-width: 180px; }
-.lk-col-h { display: flex; align-items: center; gap: 8px; } .lk-type { min-width: 0; } .lk-type select { max-width: 170px; min-width: 0; } .lk-col-h .count { white-space: nowrap; }
-.lk-filter { width: 100%; }
+/* layout: the two column panels (filter + MiniLisa) side by side over the full width, the link bar, then
+   [left details | handle | left list | right list | handle | right details] */
+.lk-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.lk-panel { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; border-top: 3px solid var(--accent); }
+.lk-panel-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lk-panel-side { font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+.lk-fold .ico { transform: rotate(90deg); transition: transform .15s; } .lk-panel.folded .lk-fold .ico { transform: none; }
+.lk-panel-b { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .lk-panel.folded .lk-panel-b { display: none; }
+.lk-sum { display: none; flex: 1; min-width: 0; gap: 10px; font-size: 12.5px; color: var(--text-2); }
+.lk-panel.folded .lk-sum { display: flex; } .lk-sum > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lk-sum .ico { color: var(--accent); flex: none; }
+.lk-main { display: flex; gap: 8px; align-items: flex-start; }
+.lk-col { flex: 1 1 0; min-width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.lk-col-h { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; padding: 0 2px; } .lk-col-t { display: inline-flex; align-items: center; gap: 6px; } .lk-col-t .ico { color: var(--accent); }
+.lk-type { min-width: 0; } .lk-type select { max-width: 190px; min-width: 0; }
 .lk-rows { display: flex; flex-direction: column; gap: 4px; }
 .lk-row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tc); min-width: 0; font-size: 12.5px; text-align: left; }
 .lk-row .ico { color: var(--tc); } .lk-row-id { font: 650 11.5px/1 var(--mono); white-space: nowrap; flex: none; } .lk-row.t-component .lk-row-id { font: 600 12.5px/1 var(--font); flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .lk-row-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); } .lk-row .pill { height: 18px; min-width: 24px; font-size: 11px; } .lk-row .tag.nr { height: 18px; font-size: 11px; }
 .lk-row.nr .lk-row-t { color: var(--muted); } /* hover, .hl and .on: the rules of .fnode (connections) */
 .lk-none { padding: 8px 2px; }
-.lk-det-host { flex: 2 1 360px; min-width: 290px; } .lk-det-host:empty { display: none; }
+.lk-det-host { flex: none; min-width: 0; max-width: 60vw; } .lk-det-host:empty { display: none; }
+.lk-resize { flex: none; align-self: stretch; width: 10px; margin: 0 -3px; cursor: col-resize; position: relative; border-radius: 5px; touch-action: none; }
+.lk-resize[hidden] { display: none; }
+.lk-resize::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; border-radius: 2px; background: var(--border); }
+.lk-resize:hover::after, .lk-resize.drag::after, .lk-resize:focus-visible::after { background: var(--accent); width: 3px; }
+.lk-lisa-mini { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-2); } .lk-lisa-mini .ico { color: var(--accent); }
+.lk-set-link { color: var(--accent); text-decoration: underline; margin-left: 4px; }
 .lk-det { position: sticky; top: 8px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; overflow: hidden; }
 .lk-det .dr-body { padding: 4px 16px 22px; overflow-x: hidden; overflow-wrap: anywhere; }
 /* the detail renderers are made for the 600 px side panel: narrower label column, shrinking chips and risk rows */
@@ -528,16 +538,13 @@ button.focus-op:hover { border-color: currentColor; }
 .lk-det .rrow { gap: 7px; padding: 7px 6px; } .lk-det .rrow-id { min-width: 0; } .lk-det .rrow-extra { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lk-det .rrow .pill-pair, .lk-det .rrow .ibadges { flex: none; }
 .lk-det-left { border-left: 3px solid var(--accent); } .lk-det-right { border-right: 3px solid var(--accent); }
-@media (max-width: 1250px) {
-  .lk-main { grid-template-columns: 1fr; }
-}
-@media (max-width: 760px) {
-  .lk-half { flex-direction: column; align-items: stretch; } .lk-half-left { flex-direction: column-reverse; }
-  .lk-col, .lk-half.has-det .lk-col, .lk-det-host { flex: none; min-width: 0; } .lk-det { position: static; max-height: none; }
+@media (max-width: 1000px) {
+  .lk-find { grid-template-columns: 1fr; } .lk-main { flex-wrap: wrap; } .lk-resize { display: none; }
+  .lk-det-host { width: 100% !important; max-width: none; } .lk-col { flex-basis: 260px; } .lk-det { position: static; max-height: none; }
 }
 /* Linker: column filter (Connections pieces in a narrow column), MiniLisa row, ranked results, MiniLisa card */
 .lk-ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .lk-ctl:empty { display: none; }
-.lk-tools { display: flex; gap: 6px; flex-wrap: wrap; } .lk-ctl .qmini { height: 30px; }
+.lk-ctl-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .lk-ctl-top .qmini { flex: 1 1 220px; min-width: 0; height: 30px; }
 .lk-ctl .focusbar { flex-wrap: wrap; padding: 6px 8px; } .lk-ctl .focusbar .ctl-l { display: none; } .lk-ctl .focus-tools { margin-left: auto; padding-left: 6px; }
 .lk-ctl .qrow { flex-wrap: wrap; } .lk-ctl .qbox { flex: 1 1 100%; min-width: 0; } .lk-ctl .qstatus { flex-wrap: wrap; }
 .lk-lq { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .lk-lisa-q { flex: 1 1 170px; min-width: 0; } .lk-lisa-q .ico { color: var(--accent); }
@@ -583,6 +590,15 @@ code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
 .fb-pick-i:hover { border-color: var(--border-2); } .fb-pick-i.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 .fb-pick-l { flex: 1; min-width: 0; } .fb-pick-i .count { flex: none; }
 .fb-pick-i.on .nr-box { background: var(--accent); border-color: var(--accent); }
+/* the library in a Linker panel: one line of header, short scrolling lists */
+.lk-ctl .libp { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; box-shadow: none; background: var(--surface-2); }
+.libp.compact .libp-h h3 { font-size: 13.5px; } .libp.compact .libp-h { gap: 6px 8px; } .lib-info { color: var(--muted); display: inline-flex; }
+.libp.compact .libp-tools { margin-left: auto; } .libp.compact .lib-sec-h { padding: 0; }
+.lib-list { display: flex; flex-direction: column; gap: 5px; } .libp.compact .lib-list { max-height: 168px; overflow: auto; gap: 4px; padding-right: 2px; }
+.libp.compact .lib-row { padding: 3px 6px 3px 8px; gap: 7px; } .libp.compact .lib-desc { font-size: 12px; } .libp.compact .lib-empty { font-size: 12px; }
+/* ---------- Settings page (07t-settings.js) ---------- */
+.set-title { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-top: 6px; } .set-title .ico { color: var(--accent); }
+.set-view .ws-body > .note { display: flex; flex-wrap: nowrap; gap: 6px; align-items: flex-start; } .set-view .ws-body > .note .ico { flex: none; margin-top: 3px; }
 </style>
 </head>
 <body>
@@ -4216,19 +4232,21 @@ function flowLibrary(ui, api) {
       h('span.lib-act', h('button.btn.sm', { type: 'button', data: { op: 'show' }, tip: 'Show this search (it replaces the current one; you can then change it)', onclick: () => { if (bad) toast('@' + s.name + ': ' + bad, 'error'); else api.setFocus(r.ast, { cols: true }); } }, 'Show'), adders(s), tools(s)));
   };
   const file = h('input', { type: 'file', id: pre + 'lib-file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) libLoad(f, api); } });
-  return h('section.card.libp', { id: (api.idp || 'flow') + '-lib' },
+  /* compact (Linker panels): the explanation goes into a tooltip and each list scrolls in a short box */
+  const note = 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.';
+  return h('section.card.libp' + (api.compact ? '.compact' : ''), { id: (api.idp || 'flow') + '-lib' },
     h('header.libp-h', h('h3', icon('filter', 14), 'Filters & saved searches', api.libTitle ? h('span.libp-for', api.libTitle()) : null),
       hiddenN ? h('span.tag', { tip: 'Filters and saved searches of other object types cannot be used in this column' }, plural(hiddenN, 'entry', 'entries') + ' of other types not shown') : null,
-      h('span.muted.small', 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.'),
+      api.compact ? h('span.lib-info', { tip: note }, icon('info', 13)) : h('span.muted.small', note),
       h('span.libp-tools',
         searchLib.dirty && searchLib.items.length ? h('span.tag.pending', { tip: 'Filters or searches changed since the library was last downloaded or loaded. They are lost when this tab is closed.' }, 'not downloaded') : null,
-        h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), 'Download library'),
-        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), 'Load library…'), file,
+        h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), api.compact ? 'Download' : 'Download library'),
+        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), api.compact ? 'Load…' : 'Load library…'), file,
         h('button.icon-btn.sm', { type: 'button', tip: 'Close', onclick: () => { ui.libOpen = false; api.controls(); } }, icon('close', 12)))),
     h('div.lib-sec', h('div.lib-sec-h', icon('filter', 12), 'Content filters', h('span.count', filters.length), h('button.btn.ghost.sm', { type: 'button', onclick: () => filterDialog(null, api) }, icon('plus', 12), 'New content filter')),
-      filters.length ? filters.map(fRow) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
+      filters.length ? h('div.lib-list', filters.map(fRow)) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
-      searches.length ? searches.map(sRow) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
+      searches.length ? h('div.lib-list', searches.map(sRow)) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
 /** Every search shown in the app (Connections and the two Linker columns), to rename or drop a library entry in all of them. */
 function searchFocuses() {
@@ -4608,16 +4626,23 @@ function lkUsable(it, T) {
   return !r.err && !!r.ast && !lkCheck(r.ast, T, [it.name.toLowerCase()]);
 }
 
+/* width of a details window: dragged with its handle (or arrow keys), kept while the tab is open */
+const LK_DET_MIN = 260, LK_DET_MAX = 980, LK_DET_STEP = 24;
+
 VIEWS.linker = function () {
   const ui = state.ui.linker, SIDES = ['L', 'R'], other = (side) => (side === 'L' ? 'R' : 'L');
+  if (!ui.fold) ui.fold = { L: false, R: false };
+  if (!ui.detW) ui.detW = { L: 440, R: 440 };
   const bar = h('section.card.lk-bar', { id: 'lk-bar', 'aria-live': 'polite' });
-  const lisaCard = h('section.card.lk-lisa', { id: 'lk-lisa' }), libHost = h('div.lk-lib-host');
+  const lisaMini = h('span.lk-lisa-mini', { id: 'lk-lisa-mini' });
   const det = { L: h('div.lk-det-host', { id: 'lk-det-L' }), R: h('div.lk-det-host', { id: 'lk-det-R' }) };
   const rows = { L: h('div.lk-rows', { id: 'lk-rows-L' }), R: h('div.lk-rows', { id: 'lk-rows-R' }) };
   const counts = { L: h('span.count', { id: 'lk-count-L' }), R: h('span.count', { id: 'lk-count-R' }) };
   const ctl = { L: h('div.lk-ctl', { id: 'lk-ctl-L' }), R: h('div.lk-ctl', { id: 'lk-ctl-R' }) };
   const lrow = { L: h('div.lk-lq', { id: 'lk-lq-L' }), R: h('div.lk-lq', { id: 'lk-lq-R' }) };
-  const seq = { L: 0, R: 0 };
+  const sum = { L: h('span.lk-sum', { id: 'lk-sum-L' }), R: h('span.lk-sum', { id: 'lk-sum-R' }) };
+  const colHead = { L: h('span.lk-col-t'), R: h('span.lk-col-t') };
+  const seq = { L: 0, R: 0 }, libShown = { L: false, R: false };
 
   /* a click in the list starts a new details stack on that side; a link inside a window opens on top of it */
   const open = (side, o, fromList) => {
@@ -4628,11 +4653,37 @@ VIEWS.linker = function () {
   };
   const closeSide = (side) => { ui.open[side] = []; ui.linkMsg = false; drawDet(side); marks(); drawBar(); drawLq(other(side)); };
 
+  /* ---- the details windows, each as wide as its handle sets it ---- */
+  const handles = {};
+  const setW = (side, w) => {
+    ui.detW[side] = Math.round(Math.max(LK_DET_MIN, Math.min(LK_DET_MAX, w)));
+    det[side].style.width = ui.detW[side] + 'px';
+    handles[side].setAttribute('aria-valuenow', String(ui.detW[side]));
+  };
+  const handle = (side) => {
+    const el = h('div.lk-resize.lk-resize-' + LK_SIDE[side], { id: 'lk-resize-' + side, role: 'separator', tabindex: '0', 'aria-orientation': 'vertical',
+      'aria-label': 'Width of the ' + LK_SIDE[side] + ' details window', 'aria-valuemin': String(LK_DET_MIN), 'aria-valuemax': String(LK_DET_MAX),
+      tip: 'Drag to make the ' + LK_SIDE[side] + ' details window wider or narrower (or use ← →)' });
+    const grow = side === 'L' ? 1 : -1; // the left window grows to the right, the right one to the left
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+      const x0 = e.clientX, w0 = ui.detW[side];
+      const move = (ev) => setW(side, w0 + grow * (ev.clientX - x0));
+      const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); setW(side, ui.detW[side] + (e.key === 'ArrowRight' ? 1 : -1) * grow * LK_DET_STEP);
+    });
+    return (handles[side] = el);
+  };
   const drawDet = (side) => {
     const host = det[side], st = ui.open[side], o = lkTop(ui, side);
     clear(host);
-    host.parentNode && host.parentNode.classList.toggle('has-det', !!o);
+    handles[side].hidden = !o;
     if (!o) return;
+    setW(side, ui.detW[side]);
     const t = TYPES[o.type];
     const back = st.length > 1 ? h('button.icon-btn', { type: 'button', tip: 'Back', onclick: () => { st.pop(); ui.linkMsg = false; drawDet(side); marks(); drawBar(); drawLq(other(side)); } }, icon('back', 15)) : null;
     const close = h('button.icon-btn.lk-close', { type: 'button', tip: 'Close this window', onclick: () => closeSide(side) }, icon('close', 15));
@@ -4647,7 +4698,7 @@ VIEWS.linker = function () {
   for (const side of SIDES) {
     const f = ui.flt[side];
     apis[side] = {
-      idp: 'lk-' + side, type: () => ui.types[side], help: false, placeholder: null,
+      idp: 'lk-' + side, type: () => ui.types[side], help: false, placeholder: null, compact: true,
       getFocus: () => f.focus,
       setFocus: (expr, opts) => { f.focus = expr || null; f.draft = null; drawCtl(side); drawRows(side); if (opts && opts.refocus) { const q = document.getElementById('lk-' + side + (f.qOpen ? '-q' : '-q-mini')); if (q) q.focus(); } },
       redraw: () => { drawCtl(side); drawLib(); drawRows(side); }, controls: () => { drawCtl(side); drawLib(); },
@@ -4662,25 +4713,27 @@ VIEWS.linker = function () {
       evalFocus: (ast) => { const r = lkFilter(ast, ui.types[side]); return { hits: r.set ? [...r.set].map((o) => ({ a: { o } })) : [], error: r.error, matched: new Set(), hidden: [] }; },
       countText: (ev) => plural(ev.hits.length, TYPES[ui.types[side]].label.toLowerCase()),
       showLib: () => { for (const k of SIDES) ui.flt[k].libOpen = k === side; },
-      libTitle: () => ' — ' + LK_SIDE[side] + ' column, ' + TYPES[ui.types[side]].plural.toLowerCase(),
+      libTitle: () => ' — ' + TYPES[ui.types[side]].plural.toLowerCase(),
     };
   }
+  /* the filter, its tools and — when open — the search editor and the library of the column, all in its panel */
   const drawCtl = (side) => {
-    const f = ui.flt[side], api = apis[side];
-    api.placeholder = 'Filter: all ' + TYPES[ui.types[side]].plural.toLowerCase() + '…';
+    const f = ui.flt[side], api = apis[side], T = ui.types[side];
+    api.placeholder = 'Filter: all ' + TYPES[T].plural.toLowerCase() + '…';
+    libShown[side] = !!f.libOpen;
     fill(ctl[side],
-      h('div.lk-tools',
-        h('button.btn.sm', { type: 'button', id: 'lk-' + side + '-new-filter', tip: 'New content filter on an attribute of the ' + TYPES[ui.types[side]].plural.toLowerCase() + ' (errors and warnings included)', onclick: () => filterDialog(null, api) }, icon('plus', 13), 'Content filter'),
-        h('button.btn.sm.lib-btn' + (f.libOpen ? '.on' : ''), { type: 'button', id: 'lk-' + side + '-lib-btn', 'aria-expanded': String(!!f.libOpen), tip: 'Filters and saved searches of ' + TYPES[ui.types[side]].plural.toLowerCase() + ': combine them with AND, OR and NOT',
-          onclick: () => { const on = !f.libOpen; for (const k of SIDES) ui.flt[k].libOpen = false; f.libOpen = on; drawCtl('L'); drawCtl('R'); drawLib(); } }, icon('filter', 13), 'Filters', h('span.count', searchLib.items.filter((x) => lkUsable(x, ui.types[side])).length))),
-      flowSearchMini(f, api),
+      h('div.lk-ctl-top',
+        h('button.btn.sm', { type: 'button', id: 'lk-' + side + '-new-filter', tip: 'New content filter on an attribute of the ' + TYPES[T].plural.toLowerCase() + ' (errors and warnings included)', onclick: () => filterDialog(null, api) }, icon('plus', 13), 'Content filter'),
+        h('button.btn.sm.lib-btn' + (f.libOpen ? '.on' : ''), { type: 'button', id: 'lk-' + side + '-lib-btn', 'aria-expanded': String(!!f.libOpen), tip: 'Filters and saved searches of ' + TYPES[T].plural.toLowerCase() + ': combine them with AND, OR and NOT',
+          onclick: () => { const on = !f.libOpen; for (const k of SIDES) ui.flt[k].libOpen = false; f.libOpen = on; drawCtl('L'); drawCtl('R'); } }, icon('filter', 13), 'Filters', h('span.count', searchLib.items.filter((x) => lkUsable(x, T)).length)),
+        flowSearchMini(f, api)),
       f.focus ? flowFocusBar(f, api) : null,
-      f.qOpen ? flowSearchRow(f, api) : null);
+      f.qOpen ? flowSearchRow(f, api) : null,
+      f.libOpen ? flowLibrary(f, api) : null);
+    drawSum(side);
   };
-  const drawLib = () => {
-    const side = SIDES.find((k) => ui.flt[k].libOpen);
-    fill(libHost, side ? flowLibrary(ui.flt[side], apis[side]) : null);
-  };
+  /* the library is shown in the panel of one column at a time: redraw the panels whose library appeared or went */
+  const drawLib = () => { for (const k of SIDES) if (libShown[k] !== !!ui.flt[k].libOpen || ui.flt[k].libOpen) drawCtl(k); };
 
   /* ---- step 2: MiniLisa, on what the filter kept ---- */
   const drawLq = (side) => {
@@ -4688,8 +4741,8 @@ VIEWS.linker = function () {
     const inp = h('input', { type: 'search', id: 'lk-' + side + '-lisa', value: lq.text, placeholder: 'MiniLisa — words or a question…', 'aria-label': 'MiniLisa search in the ' + LK_SIDE[side] + ' column',
       spellcheck: 'false', autocomplete: 'off',
       /* late input events are ignored: the field was replaced (e.g. “Similar to” was clicked meanwhile) or Enter already searched this text */
-      oninput: debounce((e) => { if (!e.target.isConnected || (e.target.value === lq.text && !lq.sim)) return; lq.text = e.target.value; lq.sim = null; drawRows(side); }, 350),
-      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); lq.text = e.target.value; lq.sim = null; drawRows(side); } } });
+      oninput: debounce((e) => { if (!e.target.isConnected || (e.target.value === lq.text && !lq.sim)) return; lq.text = e.target.value; lq.sim = null; drawRows(side); drawSum(side); }, 350),
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); lq.text = e.target.value; lq.sim = null; drawRows(side); drawSum(side); } } });
     const sim = h('button.btn.sm.lk-sim', { type: 'button', id: 'lk-' + side + '-sim', disabled: !o2,
       tip: o2 ? 'Find ' + TYPES[T].plural.toLowerCase() + ' similar to ' + objLabel(o2) + ' (open in the ' + LK_SIDE[other(side)] + ' window): MiniLisa searches with its text, among what the filter of this column keeps' : 'Open an object in the ' + LK_SIDE[other(side)] + ' window first',
       onclick: () => { lq.sim = o2; lq.text = ''; drawLq(side); drawRows(side); } }, icon('lisa', 13), o2 ? 'Similar to ' + objLabel(o2) : 'Similar to…');
@@ -4697,18 +4750,37 @@ VIEWS.linker = function () {
       lq.sim ? h('span.lk-simchip', { id: 'lk-' + side + '-simchip' }, icon('lisa', 13), 'Similar to ', chip(lq.sim), h('button.icon-btn.sm', { type: 'button', tip: 'Stop the similarity search', onclick: () => { lq.sim = null; drawLq(side); drawRows(side); } }, icon('close', 11)))
         : h('label.searchbox.lk-lisa-q', icon('lisa', 14), inp),
       lq.sim ? null : sim);
+    drawSum(side);
   };
   const query = (side) => { const lq = ui.lq[side]; return lq.sim ? lisaText(lq.sim) : lq.text.trim(); };
 
+  /* ---- the panel of a column: folded, it shows one line with what is applied ---- */
+  const panel = {};
+  const drawSum = (side) => {
+    const f = ui.flt[side], lq = ui.lq[side], p = panel[side];
+    if (!p) return;
+    p.classList.toggle('folded', !!ui.fold[side]);
+    const fb = p.querySelector('.lk-fold'); if (fb) { fb.setAttribute('aria-expanded', String(!ui.fold[side])); fb.dataset.tip = ui.fold[side] ? 'Show the filter and MiniLisa of this column' : 'Fold: show only what is applied'; }
+    fill(sum[side], h('span', { tip: f.focus ? exprToText(f.focus) : '' }, icon('filter', 12), f.focus ? exprToText(f.focus) : 'no filter'),
+      lq.sim || lq.text.trim() ? h('span', icon('lisa', 12), lq.sim ? 'similar to ' + objLabel(lq.sim) : '“' + truncate(lq.text.trim(), 40) + '”') : null);
+  };
+  const makePanel = (side) => {
+    const typeSel = selectBox(side === 'L' ? 'Left' : 'Right', LK_TYPES.map((t) => ({ value: t, label: TYPES[t].plural })), ui.types[side],
+      (v) => { ui.types[side] = v; const f = ui.flt[side]; f.focus = null; f.draft = null; f.qOpen = false; drawCtl(side); drawLib(); drawLq(side); drawCol(side); drawRows(side); }, true);
+    typeSel.classList.add('lk-type'); typeSel.querySelector('select').id = 'lk-type-' + side; typeSel.setAttribute('data-tip', 'Object type of the ' + LK_SIDE[side] + ' column (changing it clears the filter of the column)');
+    const fold = h('button.icon-btn.sm.lk-fold', { type: 'button', id: 'lk-fold-' + side, 'aria-controls': 'lk-panel-b-' + side, onclick: () => { ui.fold[side] = !ui.fold[side]; drawSum(side); } }, icon('chevron', 13));
+    return (panel[side] = h('section.card.lk-panel.lk-panel-' + LK_SIDE[side], { id: 'lk-panel-' + side },
+      h('header.lk-panel-h', fold, h('span.lk-panel-side', LK_SIDE[side] + ' column'), typeSel, sum[side]),
+      h('div.lk-panel-b', { id: 'lk-panel-b-' + side }, ctl[side], lrow[side])));
+  };
+  const drawCol = (side) => { const T = ui.types[side]; fill(colHead[side], icon(TYPES[T].icon, 14), TYPES[T].plural); };
+
   const rowEl = (side, o, hit, n) => {
     const T = o.type, title = objTitle(o);
-    const why = hit ? [hit.kw ? 'words (keyword rank ' + hit.kw.rank + ')' : null, hit.sem ? 'meaning (rank ' + hit.sem.rank + ', cosine ' + hit.sem.cos.toFixed(3) + ')' : null].filter(Boolean).join(' and ') : '';
-    const el = h('button.lk-row.t-' + T + (o.notRelevant ? '.nr' : ''), {
-      type: 'button', tip: TYPES[T].label + ' ' + objLabel(o) + (title ? '\n' + truncate(title, 200) : '') + (hit ? '\nMiniLisa #' + n + ': found by ' + why : '') + '\nClick: details in the ' + LK_SIDE[side] + ' window',
-      onclick: () => open(side, o, true),
-    }, hit ? h('span.lk-rank', '#' + n) : null, icon(TYPES[T].icon, 13), h('span.lk-row-id', objLabel(o)), T !== 'component' ? h('span.lk-row-t', title || '') : null,
-      hit ? h('span.lk-why', hit.kw ? h('b', { tip: 'Found by words (BM25)' }, 'W') : null, hit.sem ? h('b', { tip: 'Found by meaning (cosine similarity)' }, 'M') : null) : null,
-      o.notRelevant ? nrTag(o) : null, T === 'risk' ? pill(o.residual, 'Risk index after treatment') : null, o.issues.some((i) => i.cat !== 'warning') ? h('i.fnode-err') : null);
+    const el = h('button.lk-row.t-' + T + (o.notRelevant ? '.nr' : ''), { type: 'button', 'aria-label': TYPES[T].label + ' ' + objLabel(o) + (title ? ': ' + truncate(title, 120) : ''), onclick: () => open(side, o, true) },
+      hit ? h('span.lk-rank', '#' + n) : null, icon(TYPES[T].icon, 13), h('span.lk-row-id', objLabel(o)), T !== 'component' ? h('span.lk-row-t', title || '') : null,
+      hit ? h('span.lk-why', hit.kw ? h('b', 'W') : null, hit.sem ? h('b', 'M') : null) : null,
+      o.notRelevant ? nrTag(o) : null, T === 'risk' ? pill(o.residual) : null, o.issues.some((i) => i.cat !== 'warning') ? h('i.fnode-err') : null);
     el._lkObj = o;
     return el;
   };
@@ -4732,7 +4804,7 @@ VIEWS.linker = function () {
     counts[side].textContent = res.hits.length + ' / ' + kept.length;
     counts[side].setAttribute('data-tip', res.hits.length + ' found by MiniLisa among ' + plural(kept.length, TYPES[T].label.toLowerCase()) + (fr.set ? ' kept by the filter' : ''));
     fill(host, h('div.lk-found', { id: 'lk-found-' + side }, icon('lisa', 12), plural(res.hits.length, 'result') + ' by relevance among ' + (fr.set ? 'the ' + kept.length + ' kept by the filter' : 'all ' + kept.length + ' ' + TYPES[T].plural.toLowerCase())
-      + ' · ' + (res.meaning ? 'words + meaning' : 'words only (load the models folder for meaning)')),
+      + ' · ' + (res.meaning ? 'words + meaning' : 'words only (load the models folder in Settings for meaning)') + ' · W = words, M = meaning'),
       res.hits.length ? res.hits.map((x, i) => rowEl(side, x.o, x, i + 1)) : h('div.muted.small.lk-none', 'MiniLisa found nothing' + (fr.set ? ' among the objects the filter keeps.' : '.')));
     marks();
   };
@@ -4765,67 +4837,32 @@ VIEWS.linker = function () {
       ui.linkMsg ? h('p.note.warn.lk-msg', { id: 'lk-msg', role: 'status' }, icon('warning', 12), 'Linking does not work yet: it writes to the workbook, and the write version of the app is still in development. Nothing was changed.') : null);
   };
 
-  /* MiniLisa status: keyword search always; meaning-based search once the models folder is loaded */
+  /* MiniLisa: one line of status here (the models folder and the saved index are on the Settings page) */
   let lastStatus = lisa.status;
-  const drawLisa = () => {
-    const st = lisa.status, n = lisa.docs.length || 0;
-    const state2 = st === 'ready' ? [icon('check', 12), h('b', 'Meaning-based search ready'), h('span.muted', ' · models folder “' + lisa.dirName + '”')]
-      : st === 'indexing' ? [h('span.lk-spin'), h('b', 'Indexing for meaning… '), h('span.muted', lisa.done + ' / ' + n + ' objects'), h('progress', { max: String(n || 1), value: String(lisa.done) })]
-      : st === 'checking' || st === 'loading' ? [h('span.lk-spin'), h('span', lisa.msg)]
-      : st === 'error' ? [icon('warning', 12), h('span.lk-err', lisa.msg)]
-      : [h('span.muted', 'Meaning-based search: not loaded.')];
-    fill(lisaCard, h('div.lk-lisa-h', icon('lisa', 15), h('b', 'MiniLisa'), h('span.muted.small', 'keyword search (BM25) always; meaning-based search (multilingual-e5-small) with the models folder; results fused by rank. Runs in this tab, nothing leaves it.')),
-      h('div.lk-lisa-s', { id: 'lk-lisa-status', data: { status: st } }, state2, h('span.spacer'),
-        h('button.btn.sm', { type: 'button', id: 'lk-load-models', disabled: st === 'checking' || st === 'loading', tip: 'Choose MiniLisa’s models folder (“modelos”, with busqueda/ and runtime/). It is only read; the engine and the model are used only if they are the expected versions (SHA-256).', onclick: () => lisaPickFolder() },
-          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')),
-      drawIdx());
-  };
-  /* the saved index: where it is kept, and what was reused / computed */
-  const drawIdx = () => {
-    const root = saveRoot('index'), where = root ? '“' + (root.name || 'chosen folder') + '/' + SAVE_DIR + '”' : null;
-    const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
-    const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
-      : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
-      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name),
-        lisa.savedReq ? [h('span', { tip: 'The requirements have their own index file (requirements workbook)' }, ' + requirements: '), h('code.lk-idx-name', { id: 'lk-idx-req' }, lisa.savedReq.name)] : null, h('span.muted', what)];
-    return h('div.lk-lisa-s.lk-idx', { id: 'lk-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
-      lisa.idxNote ? h('span.lk-err', { id: 'lk-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
-      h('button.btn.sm', { type: 'button', id: 'lk-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
-        onclick: () => chooseSaveFolder(() => { lisaNotify(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), root ? 'Change index folder…' : 'Save the index…'));
-  };
+  const drawLisa = () => fill(lisaMini, icon('lisa', 13), 'MiniLisa: ', h('b', lisaStatusText()),
+    lisa.status === 'ready' ? null : h('a.lk-set-link', { href: '#/settings', tip: 'Load the models folder for the meaning-based search' }, 'Settings'));
   const onLisa = () => {
-    if (!lisaCard.isConnected) { lisa.listeners.delete(onLisa); return; }
+    if (!lisaMini.isConnected) { lisa.listeners.delete(onLisa); return; }
     drawLisa();
     if (lisa.status !== lastStatus) { const was = lastStatus; lastStatus = lisa.status; if (lisa.status === 'ready' || was === 'ready') for (const s2 of SIDES) if (query(s2)) drawRows(s2); }
   };
   lisa.listeners.add(onLisa);
 
-  const column = (side) => {
-    const typeSel = selectBox(side === 'L' ? 'Left' : 'Right', LK_TYPES.map((t) => ({ value: t, label: TYPES[t].plural })), ui.types[side],
-      (v) => { ui.types[side] = v; const f = ui.flt[side]; f.focus = null; f.draft = null; f.qOpen = false; drawCtl(side); drawLib(); drawLq(side); drawRows(side); }, true);
-    typeSel.classList.add('lk-type'); typeSel.querySelector('select').id = 'lk-type-' + side; typeSel.setAttribute('data-tip', 'Object type of the ' + LK_SIDE[side] + ' column (changing it clears the filter of the column)');
-    return h('section.lk-col.lk-col-' + LK_SIDE[side], h('div.lk-col-h', typeSel, counts[side]), ctl[side], lrow[side], rows[side]);
-  };
-  const half = (side) => h('div.lk-half.lk-half-' + LK_SIDE[side] + (lkTop(ui, side) ? '.has-det' : ''), side === 'L' ? [det.L, column('L')] : [column('R'), det.R]);
-
-  const banner = h('div.lk-dev', { id: 'lk-dev', role: 'note' }, icon('warning', 15), h('div',
-    h('b', 'In development. '), 'This page is a first version and may change.',
-    h('ul',
-      h('li', h('b', 'Linking does not work yet: '), 'it needs to write to the workbook, and the write version of the app is in development. The Link button only explains this; nothing is changed.'),
-      h('li', h('b', 'Finding objects: '), 'each column can be filtered like in Connections, then searched with MiniLisa — only among what the filter keeps.'),
-      h('li', h('b', 'Requirements: '), 'choose “Requirements” as the type of a column to list the requirements of the requirements workbook (button “Requirements…” at the top). They are not linked to mitigation items yet.'))));
+  const column = (side) => h('section.lk-col.lk-col-' + LK_SIDE[side], h('div.lk-col-h', colHead[side], counts[side]), rows[side]);
   const nrSlot = h('div.ctl.nr-slot');
   const drawNR = () => {
     const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;
     fill(nrSlot, nrToggle(ui, 'hideNR', plural(nrR, 'risk') + ', ' + plural(nrT, 'threat') + ' hidden', () => { drawNR(); for (const s2 of SIDES) drawRows(s2); }));
   };
   drawNR();
-  const head = viewHead(['Linker ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
-    'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.', nrSlot);
-  const view = h('div.view.lk-view', head, banner, lisaCard, bar, libHost, h('div.lk-main', half('L'), half('R')));
+  const head = viewHead(['Linker ', h('span.tag.dev', { tip: 'In development: linking does not write to the workbook yet' }, 'in development')],
+    'Choose what each column lists, filter it and search it with MiniLisa; open an object of each side to compare them in the details windows (drag their edge to make them wider).', [lisaMini, nrSlot]);
+  const view = h('div.view.lk-view', head,
+    h('div.lk-find', makePanel('L'), makePanel('R')), bar,
+    h('div.lk-main', det.L, handle('L'), column('L'), column('R'), handle('R'), det.R));
   lisaIndex(); drawLisa();
-  for (const side of SIDES) { drawCtl(side); drawLq(side); drawDet(side); drawRows(side); }
-  drawLib(); drawBar();
+  for (const side of SIDES) { drawCol(side); drawCtl(side); drawLq(side); drawDet(side); drawRows(side); }
+  drawBar();
   return view;
 };
 
@@ -4947,7 +4984,7 @@ function wsDelete(rec, after) {
     toast('Workspace “' + rec.name + '” deleted.'); if (after) after();
   });
 }
-/** One saved workspace: name, its files and the actions (open, and on the Workspaces page: update, rename, delete). */
+/** One saved workspace: name, its files and the actions (open, and on the Settings page: update, rename, delete). */
 function wsRow(rec, full, redraw) {
   const cur = state.ws && state.ws.id === rec.id;
   return h('div.ws-row' + (cur ? '.cur' : ''), { data: { id: rec.id } },
@@ -4970,9 +5007,10 @@ function wsRecent() {
   return host;
 }
 
-VIEWS.workspaces = function () {
-  const body = h('div.ws-body');
-  const head = viewHead('Workspaces', 'Save the files you work with — the risk analysis workbook, the requirements workbook, the MiniLisa models folder and the folder of the saved search index — and open them again with one click.');
+/** The workspaces part of the Settings page (07t-settings.js): the current session and the saved workspaces. The models
+    folder and the index folder are chosen in the MiniLisa card of the same page. */
+function wsPanel() {
+  const body = h('div.ws-body', { id: 'ws-panel' });
   const draw = async () => {
     if (!wsSupported()) { fill(body, emptyState('Workspaces need Chrome or Edge', 'Only Chromium browsers can keep access to files between sessions.')); return; }
     const list = await wsAll().catch(() => []), cur = wsCurrent(), curRec = state.ws && list.find((w) => w.id === state.ws.id);
@@ -4983,18 +5021,85 @@ VIEWS.workspaces = function () {
         h('div.fields',
           field('Workbook', M ? [h('span', M.file.name), cur.workbook ? null : h('span.tag.bad', { tip: 'The browser has no access to this file: open it with “Open…” (or drop it on the page) to save it in a workspace' }, 'opened without file access')] : null),
           field('Requirements workbook', RQ.model ? [h('span', RQ.model.file.name), cur.reqs ? null : h('span.tag.bad', { tip: 'The browser has no access to this file: open it with “Requirements…” to save it in a workspace' }, 'opened without file access')]
-            : M ? [h('span.muted', 'none'), h('button.btn.sm', { type: 'button', id: 'ws-req-open', onclick: () => pickReqFile().then(draw) }, icon('req', 13), 'Open requirements…')] : null),
-          field('Models folder', lisa.dir ? [h('span', lisa.dirName), lisa.model ? null : h('span.tag.bad', 'not loaded')] : [h('span.muted', 'not loaded'), h('button.btn.sm', { type: 'button', onclick: () => lisaPickFolder().then(draw) }, icon('folder', 13), 'Load models folder…')]),
-          field('Index folder', save.dir ? [h('span', (save.dir.name || 'chosen folder') + ' / ' + SAVE_DIR)] : [h('span.muted', 'not chosen — the search index is computed again in every session'),
-            h('button.btn.sm', { type: 'button', id: 'ws-save-index', tip: 'Keep the search index in the workbook’s folder (it is as confidential as the workbook)', onclick: () => chooseSaveFolder(() => { draw(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), 'Save the index…')])),
+            : M ? [h('span.muted', 'none'), h('button.btn.sm', { type: 'button', id: 'ws-req-open', onclick: () => pickReqFile() }, icon('req', 13), 'Open requirements…')] : null),
+          field('Models folder', lisa.dir ? [h('span', lisa.dirName), lisa.model ? null : h('span.tag.bad', 'not loaded')] : h('span.muted', 'not loaded (MiniLisa, above)')),
+          field('Index folder', save.dir ? h('span', (save.dir.name || 'chosen folder') + ' / ' + SAVE_DIR) : h('span.muted', 'not chosen (MiniLisa, above) — the search index is computed again in every session'))),
         h('div.ws-cur-act',
           h('button.btn.primary', { type: 'button', id: 'ws-save', disabled: !cur.workbook, tip: cur.workbook ? 'Save the ' + wsWhat(cur) + ' as a new workspace' : 'Open the workbook with “Open…” first', onclick: () => wsSaveNew(draw) }, icon('plus', 13), 'Save as new workspace…'),
           curRec ? h('button.btn', { type: 'button', id: 'ws-update-cur', disabled: !cur.workbook, onclick: () => wsUpdate(curRec, draw) }, 'Update “' + curRec.name + '”') : null)),
-      h('h2.list-title', 'Saved workspaces ', h('span.count', list.length)),
-      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker), then click “Save as new workspace…”.'));
+      h('h3.list-title', 'Saved workspaces ', h('span.count', list.length)),
+      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and load the models folder above), then click “Save as new workspace…”.'));
   };
+  body._redraw = draw;
   draw();
-  return h('div.view', head, body);
+  return body;
+}
+
+/* ---------------------------------------------------------------------------
+ * 07t-settings.js — the Settings page: the MiniLisa search (models folder, folder of the saved search index, status)
+ * and the workspaces (07s-workspaces.js). Nothing here is stored by itself: the models folder is only read, the index
+ * is written through safeWrite (07w-write.js), workspaces through wsWrite.
+ * ------------------------------------------------------------------------- */
+
+ICONS.settings = ['M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
+  'M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M3.5 12.5l1.1-1.1M11.4 4.6l1.1-1.1', 'M8 4.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z'];
+
+/** Short status of MiniLisa, for the Linker header (the full card is on the Settings page). */
+function lisaStatusText() {
+  const st = lisa.status;
+  return st === 'ready' ? 'words + meaning' : st === 'indexing' ? 'indexing for meaning… ' + lisa.done + ' / ' + (lisa.docs.length || 0)
+    : st === 'checking' || st === 'loading' ? 'loading the model…' : st === 'error' ? 'words only (the models folder was refused)' : 'words only';
+}
+
+/** The MiniLisa card: status, models folder, and the folder of the saved search index. Redraws itself on every status change. */
+function lisaCard() {
+  const card = h('section.card.lk-lisa', { id: 'set-lisa' });
+  const drawIdx = () => {
+    const root = saveRoot('index'), where = root ? '“' + (root.name || 'chosen folder') + '/' + SAVE_DIR + '”' : null;
+    const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
+    const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
+      : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
+      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name),
+        lisa.savedReq ? [h('span', { tip: 'The requirements have their own index file (requirements workbook)' }, ' + requirements: '), h('code.lk-idx-name', { id: 'set-idx-req' }, lisa.savedReq.name)] : null, h('span.muted', what)];
+    return h('div.lk-lisa-s.lk-idx', { id: 'set-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
+      lisa.idxNote ? h('span.lk-err', { id: 'set-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
+      h('button.btn.sm', { type: 'button', id: 'set-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
+        onclick: () => chooseSaveFolder(() => { lisaNotify(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), root ? 'Change index folder…' : 'Save the index…'));
+  };
+  const draw = () => {
+    const st = lisa.status, n = lisa.docs.length || 0;
+    const state2 = st === 'ready' ? [icon('check', 12), h('b', 'Meaning-based search ready'), h('span.muted', ' · models folder “' + lisa.dirName + '”')]
+      : st === 'indexing' ? [h('span.lk-spin'), h('b', 'Indexing for meaning… '), h('span.muted', lisa.done + ' / ' + n + ' objects'), h('progress', { max: String(n || 1), value: String(lisa.done) })]
+      : st === 'checking' || st === 'loading' ? [h('span.lk-spin'), h('span', lisa.msg)]
+      : st === 'error' ? [icon('warning', 12), h('span.lk-err', lisa.msg)]
+      : [h('span.muted', 'Meaning-based search: not loaded.')];
+    fill(card, h('div.lk-lisa-h', icon('lisa', 15), h('b', 'MiniLisa'), h('span.muted.small', 'search of the Linker: keywords (BM25) always; meaning (multilingual-e5-small) with the models folder; results fused by rank. Runs in this tab, nothing leaves it.')),
+      h('div.lk-lisa-s', { id: 'set-lisa-status', data: { status: st } }, state2, h('span.spacer'),
+        h('button.btn.sm', { type: 'button', id: 'set-load-models', disabled: st === 'checking' || st === 'loading', tip: 'Choose MiniLisa’s models folder (“modelos”, with busqueda/ and runtime/). It is only read; the engine and the model are used only if they are the expected versions (SHA-256).', onclick: () => lisaPickFolder() },
+          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')),
+      drawIdx());
+  };
+  const onLisa = () => { if (!card.isConnected) { lisa.listeners.delete(onLisa); return; } draw(); };
+  lisa.listeners.add(onLisa);
+  lisaIndex(); draw();
+  return card;
+}
+
+VIEWS.settings = function () {
+  const ws = wsPanel();
+  /* the workspaces show the models and index folders: redrawn when MiniLisa changes */
+  let last = '';
+  const onLisa = () => {
+    if (!ws.isConnected) { lisa.listeners.delete(onLisa); return; }
+    const k = lisa.status + '|' + lisa.dirName + '|' + (save.dir ? save.dir.name : ''); // not on every progress step
+    if (k !== last) { last = k; if (ws._redraw) ws._redraw(); }
+  };
+  lisa.listeners.add(onLisa);
+  return h('div.view.set-view',
+    viewHead('Settings', 'The search of the Linker (MiniLisa: models folder and saved index) and the workspaces that open your files again with one click.'),
+    h('h2.set-title', { id: 'set-search' }, icon('lisa', 16), 'Search (MiniLisa)'), lisaCard(),
+    h('h2.set-title', { id: 'set-workspaces' }, icon('workspace', 16), 'Workspaces'),
+    h('p.muted.small', 'Save the files you work with — the risk analysis workbook, the requirements workbook, the MiniLisa models folder and the folder of the saved search index — and open them again with one click.'), ws);
 };
 
 /* ---------------------------------------------------------------------------
@@ -6035,9 +6140,9 @@ const NAV = [
   { key: 'components', label: 'Components', icon: 'component', count: () => M.components.length },
   { key: 'connections', label: 'Connections', icon: 'flow' },
   { key: 'linker', label: 'Linker', icon: 'link', dev: true },
-  { key: 'workspaces', label: 'Workspaces', icon: 'workspace' },
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'issues', label: 'Errors & warnings', icon: 'issues', count: () => M.issues.length },
+  { key: 'settings', label: 'Settings', icon: 'settings' }, // MiniLisa (models folder, saved index) and workspaces
 ];
 
 function logo(size) {

@@ -116,7 +116,7 @@ function wsDelete(rec, after) {
     toast('Workspace “' + rec.name + '” deleted.'); if (after) after();
   });
 }
-/** One saved workspace: name, its files and the actions (open, and on the Workspaces page: update, rename, delete). */
+/** One saved workspace: name, its files and the actions (open, and on the Settings page: update, rename, delete). */
 function wsRow(rec, full, redraw) {
   const cur = state.ws && state.ws.id === rec.id;
   return h('div.ws-row' + (cur ? '.cur' : ''), { data: { id: rec.id } },
@@ -139,9 +139,10 @@ function wsRecent() {
   return host;
 }
 
-VIEWS.workspaces = function () {
-  const body = h('div.ws-body');
-  const head = viewHead('Workspaces', 'Save the files you work with — the risk analysis workbook, the requirements workbook, the MiniLisa models folder and the folder of the saved search index — and open them again with one click.');
+/** The workspaces part of the Settings page (07t-settings.js): the current session and the saved workspaces. The models
+    folder and the index folder are chosen in the MiniLisa card of the same page. */
+function wsPanel() {
+  const body = h('div.ws-body', { id: 'ws-panel' });
   const draw = async () => {
     if (!wsSupported()) { fill(body, emptyState('Workspaces need Chrome or Edge', 'Only Chromium browsers can keep access to files between sessions.')); return; }
     const list = await wsAll().catch(() => []), cur = wsCurrent(), curRec = state.ws && list.find((w) => w.id === state.ws.id);
@@ -152,16 +153,16 @@ VIEWS.workspaces = function () {
         h('div.fields',
           field('Workbook', M ? [h('span', M.file.name), cur.workbook ? null : h('span.tag.bad', { tip: 'The browser has no access to this file: open it with “Open…” (or drop it on the page) to save it in a workspace' }, 'opened without file access')] : null),
           field('Requirements workbook', RQ.model ? [h('span', RQ.model.file.name), cur.reqs ? null : h('span.tag.bad', { tip: 'The browser has no access to this file: open it with “Requirements…” to save it in a workspace' }, 'opened without file access')]
-            : M ? [h('span.muted', 'none'), h('button.btn.sm', { type: 'button', id: 'ws-req-open', onclick: () => pickReqFile().then(draw) }, icon('req', 13), 'Open requirements…')] : null),
-          field('Models folder', lisa.dir ? [h('span', lisa.dirName), lisa.model ? null : h('span.tag.bad', 'not loaded')] : [h('span.muted', 'not loaded'), h('button.btn.sm', { type: 'button', onclick: () => lisaPickFolder().then(draw) }, icon('folder', 13), 'Load models folder…')]),
-          field('Index folder', save.dir ? [h('span', (save.dir.name || 'chosen folder') + ' / ' + SAVE_DIR)] : [h('span.muted', 'not chosen — the search index is computed again in every session'),
-            h('button.btn.sm', { type: 'button', id: 'ws-save-index', tip: 'Keep the search index in the workbook’s folder (it is as confidential as the workbook)', onclick: () => chooseSaveFolder(() => { draw(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), 'Save the index…')])),
+            : M ? [h('span.muted', 'none'), h('button.btn.sm', { type: 'button', id: 'ws-req-open', onclick: () => pickReqFile() }, icon('req', 13), 'Open requirements…')] : null),
+          field('Models folder', lisa.dir ? [h('span', lisa.dirName), lisa.model ? null : h('span.tag.bad', 'not loaded')] : h('span.muted', 'not loaded (MiniLisa, above)')),
+          field('Index folder', save.dir ? h('span', (save.dir.name || 'chosen folder') + ' / ' + SAVE_DIR) : h('span.muted', 'not chosen (MiniLisa, above) — the search index is computed again in every session'))),
         h('div.ws-cur-act',
           h('button.btn.primary', { type: 'button', id: 'ws-save', disabled: !cur.workbook, tip: cur.workbook ? 'Save the ' + wsWhat(cur) + ' as a new workspace' : 'Open the workbook with “Open…” first', onclick: () => wsSaveNew(draw) }, icon('plus', 13), 'Save as new workspace…'),
           curRec ? h('button.btn', { type: 'button', id: 'ws-update-cur', disabled: !cur.workbook, onclick: () => wsUpdate(curRec, draw) }, 'Update “' + curRec.name + '”') : null)),
-      h('h2.list-title', 'Saved workspaces ', h('span.count', list.length)),
-      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker), then click “Save as new workspace…”.'));
+      h('h3.list-title', 'Saved workspaces ', h('span.count', list.length)),
+      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and load the models folder above), then click “Save as new workspace…”.'));
   };
+  body._redraw = draw;
   draw();
-  return h('div.view', head, body);
-};
+  return body;
+}

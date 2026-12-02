@@ -255,19 +255,21 @@ function flowLibrary(ui, api) {
       h('span.lib-act', h('button.btn.sm', { type: 'button', data: { op: 'show' }, tip: 'Show this search (it replaces the current one; you can then change it)', onclick: () => { if (bad) toast('@' + s.name + ': ' + bad, 'error'); else api.setFocus(r.ast, { cols: true }); } }, 'Show'), adders(s), tools(s)));
   };
   const file = h('input', { type: 'file', id: pre + 'lib-file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) libLoad(f, api); } });
-  return h('section.card.libp', { id: (api.idp || 'flow') + '-lib' },
+  /* compact (Linker panels): the explanation goes into a tooltip and each list scrolls in a short box */
+  const note = 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.';
+  return h('section.card.libp' + (api.compact ? '.compact' : ''), { id: (api.idp || 'flow') + '-lib' },
     h('header.libp-h', h('h3', icon('filter', 14), 'Filters & saved searches', api.libTitle ? h('span.libp-for', api.libTitle()) : null),
       hiddenN ? h('span.tag', { tip: 'Filters and saved searches of other object types cannot be used in this column' }, plural(hiddenN, 'entry', 'entries') + ' of other types not shown') : null,
-      h('span.muted.small', 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.'),
+      api.compact ? h('span.lib-info', { tip: note }, icon('info', 13)) : h('span.muted.small', note),
       h('span.libp-tools',
         searchLib.dirty && searchLib.items.length ? h('span.tag.pending', { tip: 'Filters or searches changed since the library was last downloaded or loaded. They are lost when this tab is closed.' }, 'not downloaded') : null,
-        h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), 'Download library'),
-        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), 'Load library…'), file,
+        h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), api.compact ? 'Download' : 'Download library'),
+        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), api.compact ? 'Load…' : 'Load library…'), file,
         h('button.icon-btn.sm', { type: 'button', tip: 'Close', onclick: () => { ui.libOpen = false; api.controls(); } }, icon('close', 12)))),
     h('div.lib-sec', h('div.lib-sec-h', icon('filter', 12), 'Content filters', h('span.count', filters.length), h('button.btn.ghost.sm', { type: 'button', onclick: () => filterDialog(null, api) }, icon('plus', 12), 'New content filter')),
-      filters.length ? filters.map(fRow) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
+      filters.length ? h('div.lib-list', filters.map(fRow)) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
-      searches.length ? searches.map(sRow) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
+      searches.length ? h('div.lib-list', searches.map(sRow)) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
 /** Every search shown in the app (Connections and the two Linker columns), to rename or drop a library entry in all of them. */
 function searchFocuses() {

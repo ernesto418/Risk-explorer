@@ -85,7 +85,7 @@ the 47 elementary threats) · Mitigations (items and groups) · Assumptions · C
 (linked columns with hover tracing and a search: click = AND, Ctrl+click = OR, double-click = details, logical
 search, content filters and an optional point of view, *Dominance* — see below; a **Requirements** column, right of the
 mitigation groups, when a requirements workbook is open) · Linker (*in development*, with the MiniLisa search and
-the requirements, see below) · Workspaces (reopen your files with one click) · History (baselines and change logs) · Errors & warnings (format errors,
+the requirements, see below) · Settings (the MiniLisa models folder and saved index, and the workspaces that reopen your files with one click) · History (baselines and change logs) · Errors & warnings (format errors,
 consistency errors, warnings, each with sheet, cell and line). Every module can be exported to a new Excel file.
 
 ## Searching in Connections
@@ -129,8 +129,13 @@ consistency errors, warnings, each with sheet, cell and line). Every module can 
 
 ## Linker (in development)
 
-A first version of a page to compare two objects before linking them. Choose the object type of the **left** and the
-**right** column (by default risks and mitigation items). An object opened from the left column shows its details in a
+A page to compare two objects before linking them (the title is tagged *in development*: linking does not write yet).
+At the top, one **panel per column**, side by side over the full width: the object type of the **left** and the
+**right** column (by default risks and mitigation items), its filter and its MiniLisa search. The chevron of a panel
+folds it to one line that shows what is applied (the filter keeps working); the *Filters* library opens inside the
+panel of its column, compact (short lists that scroll). Below: the link bar, then the two lists with a details window
+on each side. **Drag the inner edge of a details window** (or focus it and use ← →) to make it wider or narrower
+(260–980 px, kept while the tab is open). An object opened from the left column shows its details in a
 window on the **left**, one from the right column in a window on the **right**, so two details are open at the same
 time; links inside a window (threat, items, risks…) open in the same window, with a back button. As in Connections, the
 object open in a window is outlined in its list, and the objects of the other list that are linked to it are
@@ -167,13 +172,14 @@ Configuration, Logging, File handling, Session Management. Other values found in
 are all not relevant are left out of the lists, the filters, MiniLisa and the highlights.
 
 **MiniLisa** ([github.com/ernesto418/MiniLisa](https://github.com/ernesto418/MiniLisa)) always searches by keywords
-(BM25). For the **meaning-based search**, click **Load models folder…** and choose MiniLisa’s `modelos` folder (with
+(BM25); one line next to the title of the Linker says what is available. For the **meaning-based search**, go to
+**Settings**, click **Load models folder…** and choose MiniLisa’s `modelos` folder (with
 `busqueda/` and `runtime/`, as built by MiniLisa). The folder is only read. The engine
 (`ort-wasm-simd-threaded.asyncify.wasm`) and the model (`model_quantized.onnx`, multilingual-e5-small) are used only if
 they are exactly the tested versions (SHA-256); any other file is refused. The vectors are computed in this tab after
 loading (a progress bar shows it).
 
-**Saving the index** (also in read-only mode): click **Save the index…** and choose the folder that holds the workbook.
+**Saving the index** (also in read-only mode): on **Settings**, click **Save the index…** and choose the folder that holds the workbook.
 The index is as confidential as the original Excel files, so it must stay in the same repository (the app warns, and asks
 again if the workbook is not in that folder). The app keeps it in `Risk Explorer save data/` as
 `<workbook>.<date>_<time>.rre-index.json`, next to a `README.txt` (written once) that explains the files. The
@@ -187,12 +193,12 @@ another program holds it, it stays until a later save.
 - **Linking does not work yet.** The **Link** button only explains that linking needs to write to the workbook and
   that the write version of the app is in development; nothing is changed.
 
-## Workspaces (Chrome / Edge)
+## Workspaces (Chrome / Edge) — on the Settings page
 
 A workspace remembers the files you work with — the risk analysis workbook, the requirements workbook, the MiniLisa
-models folder and the folder of the saved search index — so you can open them again with one click: on the start screen (**Recent workspaces**) or on the **Workspaces** page.
+models folder and the folder of the saved search index — so you can open them again with one click: on the start screen (**Recent workspaces**) or on the **Settings** page.
 
-- **Save as new workspace…** (Workspaces page) keeps the workbook open now, the requirements workbook, if open (with
+- **Save as new workspace…** (Settings page) keeps the workbook open now, the requirements workbook, if open (with
   **Requirements…**), the models folder, if loaded, and the index folder, if chosen (**Save the index…**). Open the workbook with **Open…** or drop it on the page, so the browser can
   open it again later.
 - **Open** asks the browser for permission again (to read the workbooks and the models folder, to write the index), opens
