@@ -557,3 +557,9 @@ code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
 @media (max-width: 1440px) { #req-open .tb-l, .req-chip .muted { display: none; } }
 .lk-noreq { padding: 8px 4px; } .lk-noreq p { display: flex; justify-content: center; margin-top: 8px; }
 .flow-noreq { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+/* content filter: list conditions (“is one of” / “is not one of”) */
+.fb-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 10px 0; }
+.fb-pick-i { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); text-align: left; }
+.fb-pick-i:hover { border-color: var(--border-2); } .fb-pick-i.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.fb-pick-l { flex: 1; min-width: 0; } .fb-pick-i .count { flex: none; }
+.fb-pick-i.on .nr-box { background: var(--accent); border-color: var(--accent); }

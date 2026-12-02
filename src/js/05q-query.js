@@ -265,17 +265,28 @@ function qParse(text) {
 /**
  * Kept in memory while the tab is open (it survives reloading or opening another workbook). Nothing is stored in the
  * browser: “Download library” saves it as a JSON file and “Load library” reads one back (07c-search.js).
- * filter: {kind:'filter', name, type, field, op, text, whole}   search: {kind:'search', name, expr}
+ * filter: {kind:'filter', name, type, field, op, text, whole, values (list conditions)}   search: {kind:'search', name, expr}
  */
 const searchLib = { items: [], dirty: false };
 const LIB_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$/;
 function libGet(name) { const k = String(name).toLowerCase(); return searchLib.items.find((x) => x.name.toLowerCase() === k) || null; }
 
+/* pick: the value is chosen from a list (only for attributes with `choices`, e.g. the main category of a requirement) */
 const FILTER_OPS = [
+  { key: 'is', label: 'is one of', pick: true }, { key: 'isnot', label: 'is not one of', pick: true },
   { key: 'contains', label: 'contains', word: true }, { key: 'not', label: 'does not contain', word: true },
   { key: 'empty', label: 'is empty' }, { key: 'filled', label: 'is not empty' },
 ];
 const qOpNeedsWord = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).word;
+const qOpPicks = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).pick;
+/** The conditions an attribute offers: the list conditions only when it has choices. */
+const qOpsFor = (fd) => FILTER_OPS.filter((o) => !o.pick || !!(fd && fd.choices));
+/** Choices of a list attribute: the fixed list, then the other values found in the workbook (extra = not in the list). */
+function qChoices(list, found) {
+  const k = (v) => qNorm(v).trim(), known = new Set(list.map(k)), out = list.map((v) => ({ value: v, extra: false }));
+  for (const v of uniq(found.map((x) => str(x)).filter(Boolean))) if (!known.has(k(v))) { known.add(k(v)); out.push({ value: v, extra: true }); }
+  return out;
+}
 const qIdTitles = (list) => list.map((x) => objLabel(x) + (objTitle(x) ? ' ' + objTitle(x) : ''));
 const qIdx = (v) => (v == null ? '' : str(v) + ' (' + LEVEL_LABEL[levelOf(v)] + ')');
 const qEnum = (item, raw) => (item ? item.label : raw);
@@ -337,7 +348,7 @@ const FILTER_FIELDS = {
   /* requirements workbook (04r-reqs.js): the twelve columns of its sheets, and the part of the sheet name after the prefix */
   req: [
     { key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'description', label: 'Description' },
-    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”' }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”' },
+    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”', choices: () => qChoices(REQ_MAIN_CATEGORIES, M.reqs.map((q) => q.mainCategory)) }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”' },
     { key: 'reqGroup', label: 'Group', from: 'Column “… Group”' },
     { key: 'prioMil', label: 'Implementation priority (mil.)', from: 'Column “… Implementation Priority (mil.)”' }, { key: 'prioCiv', label: 'Implementation priority (civ.)', from: 'Column “… Implementation Priority (civ.)”' },
     { key: 'stdOrigin', label: 'Requirement standard origin' }, { key: 'stdOriginId', label: 'Requirement standard origin ID' },
@@ -373,6 +384,10 @@ function filterMatcher(f) {
   if (!fd) return () => false;
   if (f.op === 'empty') return (o) => !fieldValues(o, fd).length;
   if (f.op === 'filled') return (o) => fieldValues(o, fd).length > 0;
+  if (qOpPicks(f.op)) { /* the value equals one of the chosen ones (any case, spaces ignored at the ends) */
+    const set = new Set((f.values || []).map((v) => qNorm(v).trim())), is = (o) => fieldValues(o, fd).some((v) => set.has(qNorm(v).trim()));
+    return f.op === 'isnot' ? (o) => !is(o) : is;
+  }
   const rx = qWordRx(f);
   if (!rx) return () => f.op !== 'not';
   const hit = (o) => fieldValues(o, fd).some((v) => rx.test(qNorm(v)));
@@ -383,13 +398,13 @@ const qSets = new Map();
 /** The objects a content filter finds in the current workbook (cached per workbook and definition). */
 function filterSet(f) {
   if (qSetsOf !== M) { qSets.clear(); qSetsOf = M; }
-  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole]);
+  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole, f.values || null]);
   if (!qSets.has(key)) { const m = filterMatcher(f); qSets.set(key, new Set(qPool(f.type).filter(m))); }
   return qSets.get(key);
 }
 function filterDesc(f) {
   const fd = fieldDef(f.type, f.field), op = FILTER_OPS.find((o) => o.key === f.op);
-  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : '');
+  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : qOpPicks(f.op) ? ' ' + (f.values || []).map((v) => '“' + v + '”').join(', ') : '');
 }
 /** Every name a library item refers to (to block deleting a filter that a saved search still uses). */
 function libUsers(name) {

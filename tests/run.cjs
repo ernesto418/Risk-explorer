@@ -722,6 +722,30 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq([(await page.textContent('.nav-i[data-view="linker"] span')).trim(), (await page.textContent('.view-head h1')).includes('Linker'), (await page.textContent('#main')).includes('Linker helper')], ['Linker', true, false], 'called Linker');
     await page.mouse.move(5, 5); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
   });
+  await test('F34', 'Requirements “Main category” filter: chosen from the list of main categories (and the workbook’s other values, marked); “is one of” / “is not one of”, any case; saved in the library and validated when loaded', async () => {
+    const CATS = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity', 'Web frontend security', 'Container', 'Error handling', 'WebRTC',
+      'Encoding and Sanitization', 'Secure Coding & Secure Architecture', 'Configuration', 'Logging', 'File handling', 'Session Management'];
+    const ids = (pick, not) => REQ_EXP.filter((x) => pick.map((v) => v.toLowerCase()).includes(x.mainCategory.toLowerCase()) !== !!not).map((x) => x.id || '(Comms, row 8)').sort();
+    await lkReset(); await nav(page, 'overview'); await nav(page, 'linker'); await page.selectOption('#lk-type-R', 'req'); await page.waitForTimeout(200);
+    await page.click('#lk-R-new-filter'); await page.click('.gfield[data-field="mainCategory"]'); await page.waitForTimeout(150);
+    const ops = await page.evaluate(() => [...document.querySelectorAll('.fb-cond .seg button')].map((b) => [b.textContent, b.classList.contains('on')]));
+    eq(ops.slice(0, 2), [['is one of', true], ['is not one of', false]], 'list conditions offered first, “is one of” chosen');
+    eq(await page.evaluate(() => [...document.querySelectorAll('#fb-pick .fb-pick-i')].map((b) => [b.dataset.value, b.classList.contains('extra')])),
+      CATS.map((c) => [c, false]).concat([['Monitoring', true]]), 'the 16 main categories in order, then the workbook’s other value, marked');
+    for (const c of ['Authentication', 'Logging']) await page.click('#fb-pick .fb-pick-i[data-value="' + c + '"]');
+    eq(await page.textContent('#fb-count'), String(ids(['Authentication', 'Logging']).length), 'is one of Authentication, Logging');
+    await page.click('#fb-pick .fb-pick-i[data-value="Data Protection"]');
+    eq(await page.textContent('#fb-count'), String(ids(['Authentication', 'Logging', 'Data Protection']).length), 'any case: “data protection” in the workbook is Data Protection');
+    await page.click('.fb-cond .seg button:text-is("is not one of")');
+    eq(await page.textContent('#fb-count'), String(ids(['Authentication', 'Logging', 'Data Protection'], true).length), 'is not one of: the others');
+    await page.click('#fb-save-add'); await page.waitForTimeout(300);
+    eq(await qCol2('R'), ids(['Authentication', 'Logging', 'Data Protection'], true), 'saved and applied: the column keeps exactly those requirements');
+    const lib = await page.evaluate(() => { const { searchLib, libItemFrom } = window.__rre.Q, it = searchLib.items.find((x) => x.field === 'mainCategory');
+      const bad = [{ ...it, name: 'b1', values: [] }, { ...it, name: 'b2', values: [3] }, { ...it, name: 'b3', field: 'title' }, { ...it, name: 'b4', op: 'is', values: undefined }].map((x) => libItemFrom(x));
+      return { op: it.op, values: it.values, again: JSON.stringify(libItemFrom(JSON.parse(JSON.stringify(it)))) === JSON.stringify(it), bad }; });
+    eq(lib, { op: 'isnot', values: ['Authentication', 'Logging', 'Data Protection'], again: true, bad: [null, null, null, null] }, 'library entry: the chosen values; loaded again unchanged; invalid entries refused (no value, not text, a field without a list)');
+    await lkReset(); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
+  });
   await test('F6', 'Invalid files give a clear message and leave the tool usable', async () => {
     for (const [f, rx] of [['not-a-workbook.xlsx', /not an Excel/], ['encrypted.xlsx', /encrypted|legacy/], ['other-workbook.xlsx', /no risk analysis sheet/]]) { await page.goto(FILE_T); await page.setInputFiles('#file-input', fx(f)); await page.waitForSelector('.toast.error', { timeout: 5000 }); assert(rx.test(await page.locator('.toast.error').first().textContent()), 'message for ' + f); }
     await load(page, FILE_T, fx('sample.xlsx')); eq(page.errors, [], 'script errors');

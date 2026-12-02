@@ -31,6 +31,11 @@ const REQ_COLS = {
   originPriority: [/^requirement origin priority$/, 'Requirement origin priority'],
   modalVerb: [/^requirement origin modal verb$/, 'Requirement origin modal verb'],
 };
+/** The main categories of the requirements (owner, 2026-12), offered as choices by the content filter of “Main category”
+    (“is one of” / “is not one of”, 05q-query.js); values of the workbook outside this list are offered too, marked. */
+const REQ_MAIN_CATEGORIES = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity',
+  'Web frontend security', 'Container', 'Error handling', 'WebRTC', 'Encoding and Sanitization', 'Secure Coding & Secure Architecture', 'Configuration',
+  'Logging', 'File handling', 'Session Management'];
 /** The requirements workbook currently open: file, browser handle (for workspaces / reload), SHA-256, model. */
 const RQ = { file: null, handle: null, hash: '', model: null };
 

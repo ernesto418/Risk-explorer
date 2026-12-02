@@ -317,9 +317,14 @@ function libItemFrom(x) {
   const name = typeof x.name === 'string' ? x.name.trim() : '';
   if (!LIB_NAME.test(name)) return null;
   if (x.kind === 'filter') {
-    if (!FILTER_FIELDS[x.type] || !fieldDef(x.type, x.field) || !FILTER_OPS.some((o) => o.key === x.op)) return null;
+    const fd = FILTER_FIELDS[x.type] && fieldDef(x.type, x.field);
+    if (!fd || !qOpsFor(fd).some((o) => o.key === x.op)) return null;
     const text = typeof x.text === 'string' ? x.text.trim().slice(0, 200) : '';
     if (qOpNeedsWord(x.op) && !text) return null;
+    if (qOpPicks(x.op)) { /* list conditions: 1–50 chosen values, each a non-empty text */
+      if (!Array.isArray(x.values) || !x.values.length || x.values.length > 50 || !x.values.every((v) => typeof v === 'string' && v.trim() && v.length <= 200)) return null;
+      return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: '', whole: false, values: uniq(x.values.map((v) => v.trim())) };
+    }
     return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: qOpNeedsWord(x.op) ? text : '', whole: qOpNeedsWord(x.op) && x.whole === true };
   }
   if (x.kind === 'search' && typeof x.expr === 'string' && x.expr.trim() && x.expr.length <= 4000) return { kind: 'search', name, expr: x.expr.trim() };
@@ -358,7 +363,7 @@ function qSnippet(o, fd, rx) {
 function filterDialog(prev, api) {
   /* a Linker column fixes the object type: the builder starts at the attribute card of that type */
   const fixed = api && api.type ? api.type() : null;
-  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: fixed, field: null, op: 'contains', text: '', whole: false };
+  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole, values: (prev.values || []).slice() } : { type: fixed, field: null, op: 'contains', text: '', whole: false, values: [] };
   let name = prev ? prev.name : '', named = !!prev;
   const types = h('div.fb-types', { role: 'group', 'aria-label': 'Object type' }), card = h('div.fb-card'), cond = h('div.fb-cond'), prevBox = h('div.fb-prev', { 'aria-live': 'polite' });
   const word = h('input', { type: 'text', id: 'fb-word', placeholder: 'word or phrase…', value: st.text, spellcheck: 'false', autocomplete: 'off',
@@ -369,12 +374,13 @@ function filterDialog(prev, api) {
   const saveBtn = h('button.btn.primary', { type: 'button', id: 'fb-save', onclick: () => save(false) }, prev ? 'Save changes' : 'Save filter');
   const saveAdd = prev ? null : h('button.btn', { type: 'button', id: 'fb-save-add', tip: 'Save the filter and add it to the current search with AND', onclick: () => save(true) }, icon('plus', 13), 'Save and add to search');
   const steps = [1, 2, 3].map((n) => h('div.fb-step', h('span.fb-n', String(fixed ? n - 1 : n)), ['Object — what do you want to find?', 'Attribute — click it in the card', 'Condition'][n - 1]));
-  const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()));
-  const cur = () => ({ type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
+  const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()) && (!qOpPicks(st.op) || st.values.length));
+  const cur = () => (qOpPicks(st.op) ? { type: st.type, field: st.field, op: st.op, text: '', whole: false, values: st.values.slice() }
+    : { type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
   const autoName = () => {
     if (!st.type) return '';
     const fd = st.field && fieldDef(st.type, st.field);
-    const w = qOpNeedsWord(st.op) ? (st.op === 'not' ? 'without-' : '') + st.text.trim() : st.op === 'empty' ? 'empty' : 'filled';
+    const w = qOpNeedsWord(st.op) ? (st.op === 'not' ? 'without-' : '') + st.text.trim() : qOpPicks(st.op) ? (st.op === 'isnot' ? 'not-' : '') + st.values.join('-') : st.op === 'empty' ? 'empty' : 'filled';
     const base = [st.type, fd && !fd.any ? st.field : '', w].filter(Boolean).join('-').replace(/[^A-Za-z0-9 _.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 52) || st.type;
     let n = base, i = 2;
     while (libGet(n) && libGet(n) !== prev) n = base + '-' + i++;
@@ -390,7 +396,7 @@ function filterDialog(prev, api) {
   const preview = () => {
     if (!named) { name = autoName(); nameInp.value = name; }
     if (st.field) {
-      if (!ready()) fill(prevBox, h('span.muted.small', 'Type the word or phrase the attribute must ' + (st.op === 'not' ? 'not ' : '') + 'contain (any case).'));
+      if (!ready()) fill(prevBox, h('span.muted.small', qOpPicks(st.op) ? 'Choose one or more values above.' : 'Type the word or phrase the attribute must ' + (st.op === 'not' ? 'not ' : '') + 'contain (any case).'));
       else {
         const f = cur(), pool = qPool(st.type), list = pool.filter(filterMatcher(f)), fd = fieldDef(st.type, st.field), rx = f.op === 'contains' ? qWordRx(f) : null;
         fill(prevBox, h('div.fb-count', h('b', { id: 'fb-count' }, String(list.length)), ' of ' + pool.length + ' ' + TYPES[st.type].plural.toLowerCase() + ' match'),
@@ -415,7 +421,7 @@ function filterDialog(prev, api) {
         return h('button.gfield' + (st.field === fd.key ? '.on' : '') + (fd.cat ? '.gissue.cat-' + fd.cat : '') + (fd.any ? '.any' : ''), {
           type: 'button', role: 'option', data: { field: fd.key }, 'aria-selected': String(st.field === fd.key),
           tip: (fd.from ? fd.from + '\n' : '') + n + ' of ' + pool.length + ' have a value' + (ex && !fd.any ? '\ne.g. ' + truncate(ex, 160) : ''),
-          onclick: () => { st.field = fd.key; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
+          onclick: () => { st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
         }, h('span.gfield-l', fd.cat ? h('span.ibadge.cat-' + fd.cat, icon(ISSUE_CATS[fd.cat].icon, 11)) : fd.any ? icon('search', 13) : null, fd.label),
           h('span.gfield-v', fd.any ? 'all text of the ' + t.label.toLowerCase() : ex ? truncate(ex, 90) : '—'), h('span.gfield-n', { tip: n + ' of ' + pool.length + ' have a value' }, String(n)));
       }))));
@@ -424,8 +430,20 @@ function filterDialog(prev, api) {
     if (!st.field) { fill(cond, h('div.fb-hint', st.type ? 'Click an attribute in the card.' : 'Choose the object first.')); return; }
     const fd = fieldDef(st.type, st.field);
     fill(cond, h('div.fb-what', 'Find ', h('b', TYPES[st.type].plural.toLowerCase()), ' whose ', h('b', fd.label.toLowerCase())),
-      segmented(FILTER_OPS.map((o) => ({ value: o.key, label: o.label })), st.op, (v) => { st.op = v; drawCond(); preview(); if (qOpNeedsWord(v)) word.focus(); }, 'Condition'),
-      qOpNeedsWord(st.op) ? h('div.fb-word', word, h('label.fb-whole', { tip: 'Only as a whole word: “api” does not match “rapid”' }, whole, 'Whole word')) : null, prevBox);
+      segmented(qOpsFor(fd).map((o) => ({ value: o.key, label: o.label })), st.op, (v) => { st.op = v; drawCond(); preview(); if (qOpNeedsWord(v)) word.focus(); }, 'Condition'),
+      qOpNeedsWord(st.op) ? h('div.fb-word', word, h('label.fb-whole', { tip: 'Only as a whole word: “api” does not match “rapid”' }, whole, 'Whole word')) : null,
+      qOpPicks(st.op) ? pickList(fd) : null, prevBox);
+  };
+  /* list conditions: every value of the list as a toggle with how many objects have it; values found in the workbook
+     that are not in the list are offered after it, marked */
+  const pickList = (fd) => {
+    const pool = qPool(st.type), k = (v) => qNorm(v).trim(), on = new Set(st.values.map(k));
+    const n = (v) => pool.filter((o) => fieldValues(o, fd).some((x) => k(x) === k(v))).length;
+    return h('div.fb-pick', { id: 'fb-pick', role: 'group', 'aria-label': fd.label + ' values' }, fd.choices().map((c) => h('button.fb-pick-i' + (on.has(k(c.value)) ? '.on' : '') + (c.extra ? '.extra' : ''), {
+      type: 'button', 'aria-pressed': String(on.has(k(c.value))), data: { value: c.value },
+      tip: c.extra ? 'Found in the workbook, but not one of the listed ' + fd.label.toLowerCase() + ' values' : null,
+      onclick: () => { st.values = on.has(k(c.value)) ? st.values.filter((v) => k(v) !== k(c.value)) : st.values.concat(c.value); drawCond(); preview(); },
+    }, h('span.nr-box', on.has(k(c.value)) ? icon('check', 11) : null), h('span.fb-pick-l', c.value), c.extra ? h('span.tag.bad', 'not in the list') : null, h('span.count', String(n(c.value))))));
   };
   const drawAll = () => {
     drawTypes(); drawCard(); drawCond(); preview();

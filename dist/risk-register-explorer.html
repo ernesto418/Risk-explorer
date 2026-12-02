@@ -10,7 +10,7 @@
   'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
   MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YaXtaXf42HnPvvt6n/F1EdL4PPwrm57wXNNhhBHUrhM=' 'wasm-unsafe-eval'; style-src 'sha256-32CAkemOHL5hFFPxkRq1dEDdJ2nyHrOd2Dzzk23ZJGE='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KCnoutai9Y5XqFwEmpkOVQOg/Fgy1pAyvL2E2wzRGrw=' 'wasm-unsafe-eval'; style-src 'sha256-3kFoBcaEVvmQMB2/mFLcu67CN7MclyL/FTaMDofTOq0='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>
@@ -577,6 +577,12 @@ code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
 @media (max-width: 1440px) { #req-open .tb-l, .req-chip .muted { display: none; } }
 .lk-noreq { padding: 8px 4px; } .lk-noreq p { display: flex; justify-content: center; margin-top: 8px; }
 .flow-noreq { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+/* content filter: list conditions (“is one of” / “is not one of”) */
+.fb-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 10px 0; }
+.fb-pick-i { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); text-align: left; }
+.fb-pick-i:hover { border-color: var(--border-2); } .fb-pick-i.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.fb-pick-l { flex: 1; min-width: 0; } .fb-pick-i .count { flex: none; }
+.fb-pick-i.on .nr-box { background: var(--accent); border-color: var(--accent); }
 </style>
 </head>
 <body>
@@ -1739,6 +1745,11 @@ const REQ_COLS = {
   originPriority: [/^requirement origin priority$/, 'Requirement origin priority'],
   modalVerb: [/^requirement origin modal verb$/, 'Requirement origin modal verb'],
 };
+/** The main categories of the requirements (owner, 2026-12), offered as choices by the content filter of “Main category”
+    (“is one of” / “is not one of”, 05q-query.js); values of the workbook outside this list are offered too, marked. */
+const REQ_MAIN_CATEGORIES = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity',
+  'Web frontend security', 'Container', 'Error handling', 'WebRTC', 'Encoding and Sanitization', 'Secure Coding & Secure Architecture', 'Configuration',
+  'Logging', 'File handling', 'Session Management'];
 /** The requirements workbook currently open: file, browser handle (for workspaces / reload), SHA-256, model. */
 const RQ = { file: null, handle: null, hash: '', model: null };
 
@@ -2829,17 +2840,28 @@ function qParse(text) {
 /**
  * Kept in memory while the tab is open (it survives reloading or opening another workbook). Nothing is stored in the
  * browser: “Download library” saves it as a JSON file and “Load library” reads one back (07c-search.js).
- * filter: {kind:'filter', name, type, field, op, text, whole}   search: {kind:'search', name, expr}
+ * filter: {kind:'filter', name, type, field, op, text, whole, values (list conditions)}   search: {kind:'search', name, expr}
  */
 const searchLib = { items: [], dirty: false };
 const LIB_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$/;
 function libGet(name) { const k = String(name).toLowerCase(); return searchLib.items.find((x) => x.name.toLowerCase() === k) || null; }
 
+/* pick: the value is chosen from a list (only for attributes with `choices`, e.g. the main category of a requirement) */
 const FILTER_OPS = [
+  { key: 'is', label: 'is one of', pick: true }, { key: 'isnot', label: 'is not one of', pick: true },
   { key: 'contains', label: 'contains', word: true }, { key: 'not', label: 'does not contain', word: true },
   { key: 'empty', label: 'is empty' }, { key: 'filled', label: 'is not empty' },
 ];
 const qOpNeedsWord = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).word;
+const qOpPicks = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).pick;
+/** The conditions an attribute offers: the list conditions only when it has choices. */
+const qOpsFor = (fd) => FILTER_OPS.filter((o) => !o.pick || !!(fd && fd.choices));
+/** Choices of a list attribute: the fixed list, then the other values found in the workbook (extra = not in the list). */
+function qChoices(list, found) {
+  const k = (v) => qNorm(v).trim(), known = new Set(list.map(k)), out = list.map((v) => ({ value: v, extra: false }));
+  for (const v of uniq(found.map((x) => str(x)).filter(Boolean))) if (!known.has(k(v))) { known.add(k(v)); out.push({ value: v, extra: true }); }
+  return out;
+}
 const qIdTitles = (list) => list.map((x) => objLabel(x) + (objTitle(x) ? ' ' + objTitle(x) : ''));
 const qIdx = (v) => (v == null ? '' : str(v) + ' (' + LEVEL_LABEL[levelOf(v)] + ')');
 const qEnum = (item, raw) => (item ? item.label : raw);
@@ -2901,7 +2923,7 @@ const FILTER_FIELDS = {
   /* requirements workbook (04r-reqs.js): the twelve columns of its sheets, and the part of the sheet name after the prefix */
   req: [
     { key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'description', label: 'Description' },
-    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”' }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”' },
+    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”', choices: () => qChoices(REQ_MAIN_CATEGORIES, M.reqs.map((q) => q.mainCategory)) }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”' },
     { key: 'reqGroup', label: 'Group', from: 'Column “… Group”' },
     { key: 'prioMil', label: 'Implementation priority (mil.)', from: 'Column “… Implementation Priority (mil.)”' }, { key: 'prioCiv', label: 'Implementation priority (civ.)', from: 'Column “… Implementation Priority (civ.)”' },
     { key: 'stdOrigin', label: 'Requirement standard origin' }, { key: 'stdOriginId', label: 'Requirement standard origin ID' },
@@ -2937,6 +2959,10 @@ function filterMatcher(f) {
   if (!fd) return () => false;
   if (f.op === 'empty') return (o) => !fieldValues(o, fd).length;
   if (f.op === 'filled') return (o) => fieldValues(o, fd).length > 0;
+  if (qOpPicks(f.op)) { /* the value equals one of the chosen ones (any case, spaces ignored at the ends) */
+    const set = new Set((f.values || []).map((v) => qNorm(v).trim())), is = (o) => fieldValues(o, fd).some((v) => set.has(qNorm(v).trim()));
+    return f.op === 'isnot' ? (o) => !is(o) : is;
+  }
   const rx = qWordRx(f);
   if (!rx) return () => f.op !== 'not';
   const hit = (o) => fieldValues(o, fd).some((v) => rx.test(qNorm(v)));
@@ -2947,13 +2973,13 @@ const qSets = new Map();
 /** The objects a content filter finds in the current workbook (cached per workbook and definition). */
 function filterSet(f) {
   if (qSetsOf !== M) { qSets.clear(); qSetsOf = M; }
-  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole]);
+  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole, f.values || null]);
   if (!qSets.has(key)) { const m = filterMatcher(f); qSets.set(key, new Set(qPool(f.type).filter(m))); }
   return qSets.get(key);
 }
 function filterDesc(f) {
   const fd = fieldDef(f.type, f.field), op = FILTER_OPS.find((o) => o.key === f.op);
-  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : '');
+  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : qOpPicks(f.op) ? ' ' + (f.values || []).map((v) => '“' + v + '”').join(', ') : '');
 }
 /** Every name a library item refers to (to block deleting a filter that a saved search still uses). */
 function libUsers(name) {
@@ -4249,9 +4275,14 @@ function libItemFrom(x) {
   const name = typeof x.name === 'string' ? x.name.trim() : '';
   if (!LIB_NAME.test(name)) return null;
   if (x.kind === 'filter') {
-    if (!FILTER_FIELDS[x.type] || !fieldDef(x.type, x.field) || !FILTER_OPS.some((o) => o.key === x.op)) return null;
+    const fd = FILTER_FIELDS[x.type] && fieldDef(x.type, x.field);
+    if (!fd || !qOpsFor(fd).some((o) => o.key === x.op)) return null;
     const text = typeof x.text === 'string' ? x.text.trim().slice(0, 200) : '';
     if (qOpNeedsWord(x.op) && !text) return null;
+    if (qOpPicks(x.op)) { /* list conditions: 1–50 chosen values, each a non-empty text */
+      if (!Array.isArray(x.values) || !x.values.length || x.values.length > 50 || !x.values.every((v) => typeof v === 'string' && v.trim() && v.length <= 200)) return null;
+      return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: '', whole: false, values: uniq(x.values.map((v) => v.trim())) };
+    }
     return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: qOpNeedsWord(x.op) ? text : '', whole: qOpNeedsWord(x.op) && x.whole === true };
   }
   if (x.kind === 'search' && typeof x.expr === 'string' && x.expr.trim() && x.expr.length <= 4000) return { kind: 'search', name, expr: x.expr.trim() };
@@ -4290,7 +4321,7 @@ function qSnippet(o, fd, rx) {
 function filterDialog(prev, api) {
   /* a Linker column fixes the object type: the builder starts at the attribute card of that type */
   const fixed = api && api.type ? api.type() : null;
-  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: fixed, field: null, op: 'contains', text: '', whole: false };
+  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole, values: (prev.values || []).slice() } : { type: fixed, field: null, op: 'contains', text: '', whole: false, values: [] };
   let name = prev ? prev.name : '', named = !!prev;
   const types = h('div.fb-types', { role: 'group', 'aria-label': 'Object type' }), card = h('div.fb-card'), cond = h('div.fb-cond'), prevBox = h('div.fb-prev', { 'aria-live': 'polite' });
   const word = h('input', { type: 'text', id: 'fb-word', placeholder: 'word or phrase…', value: st.text, spellcheck: 'false', autocomplete: 'off',
@@ -4301,12 +4332,13 @@ function filterDialog(prev, api) {
   const saveBtn = h('button.btn.primary', { type: 'button', id: 'fb-save', onclick: () => save(false) }, prev ? 'Save changes' : 'Save filter');
   const saveAdd = prev ? null : h('button.btn', { type: 'button', id: 'fb-save-add', tip: 'Save the filter and add it to the current search with AND', onclick: () => save(true) }, icon('plus', 13), 'Save and add to search');
   const steps = [1, 2, 3].map((n) => h('div.fb-step', h('span.fb-n', String(fixed ? n - 1 : n)), ['Object — what do you want to find?', 'Attribute — click it in the card', 'Condition'][n - 1]));
-  const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()));
-  const cur = () => ({ type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
+  const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()) && (!qOpPicks(st.op) || st.values.length));
+  const cur = () => (qOpPicks(st.op) ? { type: st.type, field: st.field, op: st.op, text: '', whole: false, values: st.values.slice() }
+    : { type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
   const autoName = () => {
     if (!st.type) return '';
     const fd = st.field && fieldDef(st.type, st.field);
-    const w = qOpNeedsWord(st.op) ? (st.op === 'not' ? 'without-' : '') + st.text.trim() : st.op === 'empty' ? 'empty' : 'filled';
+    const w = qOpNeedsWord(st.op) ? (st.op === 'not' ? 'without-' : '') + st.text.trim() : qOpPicks(st.op) ? (st.op === 'isnot' ? 'not-' : '') + st.values.join('-') : st.op === 'empty' ? 'empty' : 'filled';
     const base = [st.type, fd && !fd.any ? st.field : '', w].filter(Boolean).join('-').replace(/[^A-Za-z0-9 _.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 52) || st.type;
     let n = base, i = 2;
     while (libGet(n) && libGet(n) !== prev) n = base + '-' + i++;
@@ -4322,7 +4354,7 @@ function filterDialog(prev, api) {
   const preview = () => {
     if (!named) { name = autoName(); nameInp.value = name; }
     if (st.field) {
-      if (!ready()) fill(prevBox, h('span.muted.small', 'Type the word or phrase the attribute must ' + (st.op === 'not' ? 'not ' : '') + 'contain (any case).'));
+      if (!ready()) fill(prevBox, h('span.muted.small', qOpPicks(st.op) ? 'Choose one or more values above.' : 'Type the word or phrase the attribute must ' + (st.op === 'not' ? 'not ' : '') + 'contain (any case).'));
       else {
         const f = cur(), pool = qPool(st.type), list = pool.filter(filterMatcher(f)), fd = fieldDef(st.type, st.field), rx = f.op === 'contains' ? qWordRx(f) : null;
         fill(prevBox, h('div.fb-count', h('b', { id: 'fb-count' }, String(list.length)), ' of ' + pool.length + ' ' + TYPES[st.type].plural.toLowerCase() + ' match'),
@@ -4347,7 +4379,7 @@ function filterDialog(prev, api) {
         return h('button.gfield' + (st.field === fd.key ? '.on' : '') + (fd.cat ? '.gissue.cat-' + fd.cat : '') + (fd.any ? '.any' : ''), {
           type: 'button', role: 'option', data: { field: fd.key }, 'aria-selected': String(st.field === fd.key),
           tip: (fd.from ? fd.from + '\n' : '') + n + ' of ' + pool.length + ' have a value' + (ex && !fd.any ? '\ne.g. ' + truncate(ex, 160) : ''),
-          onclick: () => { st.field = fd.key; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
+          onclick: () => { st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
         }, h('span.gfield-l', fd.cat ? h('span.ibadge.cat-' + fd.cat, icon(ISSUE_CATS[fd.cat].icon, 11)) : fd.any ? icon('search', 13) : null, fd.label),
           h('span.gfield-v', fd.any ? 'all text of the ' + t.label.toLowerCase() : ex ? truncate(ex, 90) : '—'), h('span.gfield-n', { tip: n + ' of ' + pool.length + ' have a value' }, String(n)));
       }))));
@@ -4356,8 +4388,20 @@ function filterDialog(prev, api) {
     if (!st.field) { fill(cond, h('div.fb-hint', st.type ? 'Click an attribute in the card.' : 'Choose the object first.')); return; }
     const fd = fieldDef(st.type, st.field);
     fill(cond, h('div.fb-what', 'Find ', h('b', TYPES[st.type].plural.toLowerCase()), ' whose ', h('b', fd.label.toLowerCase())),
-      segmented(FILTER_OPS.map((o) => ({ value: o.key, label: o.label })), st.op, (v) => { st.op = v; drawCond(); preview(); if (qOpNeedsWord(v)) word.focus(); }, 'Condition'),
-      qOpNeedsWord(st.op) ? h('div.fb-word', word, h('label.fb-whole', { tip: 'Only as a whole word: “api” does not match “rapid”' }, whole, 'Whole word')) : null, prevBox);
+      segmented(qOpsFor(fd).map((o) => ({ value: o.key, label: o.label })), st.op, (v) => { st.op = v; drawCond(); preview(); if (qOpNeedsWord(v)) word.focus(); }, 'Condition'),
+      qOpNeedsWord(st.op) ? h('div.fb-word', word, h('label.fb-whole', { tip: 'Only as a whole word: “api” does not match “rapid”' }, whole, 'Whole word')) : null,
+      qOpPicks(st.op) ? pickList(fd) : null, prevBox);
+  };
+  /* list conditions: every value of the list as a toggle with how many objects have it; values found in the workbook
+     that are not in the list are offered after it, marked */
+  const pickList = (fd) => {
+    const pool = qPool(st.type), k = (v) => qNorm(v).trim(), on = new Set(st.values.map(k));
+    const n = (v) => pool.filter((o) => fieldValues(o, fd).some((x) => k(x) === k(v))).length;
+    return h('div.fb-pick', { id: 'fb-pick', role: 'group', 'aria-label': fd.label + ' values' }, fd.choices().map((c) => h('button.fb-pick-i' + (on.has(k(c.value)) ? '.on' : '') + (c.extra ? '.extra' : ''), {
+      type: 'button', 'aria-pressed': String(on.has(k(c.value))), data: { value: c.value },
+      tip: c.extra ? 'Found in the workbook, but not one of the listed ' + fd.label.toLowerCase() + ' values' : null,
+      onclick: () => { st.values = on.has(k(c.value)) ? st.values.filter((v) => k(v) !== k(c.value)) : st.values.concat(c.value); drawCond(); preview(); },
+    }, h('span.nr-box', on.has(k(c.value)) ? icon('check', 11) : null), h('span.fb-pick-l', c.value), c.extra ? h('span.tag.bad', 'not in the list') : null, h('span.count', String(n(c.value))))));
   };
   const drawAll = () => {
     drawTypes(); drawCard(); drawCond(); preview();

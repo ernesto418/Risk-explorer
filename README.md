@@ -154,7 +154,12 @@ Each column finds its objects in two optional steps:
 list the requirements of the requirements workbook, in the order of the workbook. They are filtered by their own
 attributes (ID, title, description, categories, priorities, origin…, the sheet) and searched with MiniLisa like any
 other type — **Similar to** an item open in the other window finds the requirements closest to it. They are not linked
-to mitigation items yet, so the bar says “Not linked” and nothing is highlighted.
+to mitigation items yet, so the bar says “Not linked” and nothing is highlighted. In the content filter, **Main
+category** is chosen from the list of main categories (Authentication, Authorization, API and Webinterfaces,
+Cryptography, Data Protection, Software integrity, Web frontend security, Container, Error handling, WebRTC, Encoding and
+Sanitization, Secure Coding & Secure Architecture, Configuration, Logging, File handling, Session Management) with
+**is one of** / **is not one of** (tick one or several; any case). Other values found in the workbook are offered too,
+marked “not in the list”.
 
 **Hide not relevant** (top right, on by default) works as in Connections: not-relevant risks and threats whose risks
 are all not relevant are left out of the lists, the filters, MiniLisa and the highlights.

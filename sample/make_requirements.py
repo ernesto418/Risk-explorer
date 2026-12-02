@@ -7,7 +7,8 @@ Each requirement sheet has a title in B1 and the table header in row 3 from colu
   <word> Implementation Priority (civ.), Requirement standard origin, Requirement standard origin ID,
   Requirement origin priority, Requirement origin modal verb
 <word> differs between sheets (the tool must not need it). The workbook deliberately contains mistakes:
-a duplicate ID, a row without ID, a requirement without title, a sheet without one column, a sheet without header row,
+a duplicate ID, a row without ID, a requirement without title, a sheet without one column, a sheet without header row, a main category
+that is not one of the listed ones ("Monitoring"), one written in another case ("data protection"),
 and sheets that must be ignored (the sheet called exactly "HENSOLDT Secure SW req.", and sheets with other names).
 
 Usage:  python3 make_requirements.py [output.xlsx]        python3 make_requirements.py --json   (what must be read)
@@ -28,34 +29,34 @@ KEYS = ["id", "mainCategory", "subCategory", "reqGroup", "title", "description",
 # (sheet topic, word before "Main Category"..., rows); a row = the 12 values, None = row with notes only (not read)
 SHEETS = [
     ("Auth", "ACME", [
-        ["AUTH-001", "Identity", "Authentication", "Operator access", "Multi-factor authentication for operator accounts",
+        ["AUTH-001", "Authentication", "Authentication", "Operator access", "Multi-factor authentication for operator accounts",
          "All operator accounts shall use multi-factor authentication.", "High", "High", "IEC 62443-4-2", "CR 1.1 RE 2", "SL 2", "shall"],
-        ["AUTH-002", "Identity", "Authorisation", "Operator access", "Least privilege",
+        ["AUTH-002", "Authorization", "Authorisation", "Operator access", "Least privilege",
          "Access rights shall follow role based access control with least privilege.", "High", "Medium", "IEC 62443-4-2", "CR 2.1", "SL 2", "shall"],
-        ["AUTH-003", "Identity", "Authentication", "Accounts", "Account lockout",
+        ["AUTH-003", "Authentication", "Authentication", "Accounts", "Account lockout",
          "Accounts shall be locked after five failed login attempts.", "Medium", "Medium", "OWASP ASVS 4.0", "V2.2.1", "L1", "shall"],
-        ["AUTH-004", "Identity", "Credentials", "Service accounts", "Credential rotation",
+        ["AUTH-004", "Session Management", "Credentials", "Service accounts", "Credential rotation",
          "Service credentials should be rotated automatically.", "Medium", "Low", "OWASP ASVS 4.0", "V2.10.4", "L2", "should"],
         None,
-        ["AUTH-005", "Identity", "Authorisation", "Reviews", "",                     # no title -> warning
+        ["AUTH-005", "Authorization", "Authorisation", "Reviews", "",                     # no title -> warning
          "Access rights shall be reviewed every quarter.", "Low", "Low", "ISO/IEC 27001", "A.5.18", "", "shall"],
     ]),
     ("Comms", "Nordwind", [
-        ["COM-001", "Communication", "Transport security", "Devices", "Mutually authenticated TLS",
+        ["COM-001", "Cryptography", "Transport security", "Devices", "Mutually authenticated TLS",
          "All device connections shall use mutually authenticated TLS 1.3.", "High", "High", "IEC 62443-4-2", "CR 3.1", "SL 3", "shall"],
-        ["COM-002", "Communication", "Data protection", "Telemetry", "Payload encryption",
+        ["COM-002", "data protection", "Data protection", "Telemetry", "Payload encryption",
          "Telemetry payloads shall be encrypted end to end.", "High", "Medium", "IEC 62443-4-2", "CR 4.1", "SL 2", "shall"],
-        ["COM-003", "Communication", "Integrity", "Messages", "Replay protection",
+        ["COM-003", "API and Webinterfaces", "Integrity", "Messages", "Replay protection",
          "Messages with stale timestamps or reused nonces shall be rejected.", "Medium", "Medium", "OWASP ASVS 4.0", "V3.5.3", "L2", "shall"],
-        ["AUTH-002", "Communication", "Transport security", "Devices", "Certificate pinning",   # duplicate ID -> error
+        ["AUTH-002", "Cryptography", "Transport security", "Devices", "Certificate pinning",   # duplicate ID -> error
          "The device firmware should pin the backend certificate.", "Medium", "Low", "OWASP MASVS", "NETWORK-4", "L2", "should"],
-        ["", "Communication", "Segmentation", "Networks", "Network segmentation",                # no ID -> error
+        ["", "Configuration", "Segmentation", "Networks", "Network segmentation",                # no ID -> error
          "Management and telemetry networks shall be separated.", "High", "Medium", "IEC 62443-3-3", "SR 5.1", "SL 2", "shall"],
     ]),
     ("Logging", "ACME", [                                                                       # no "modal verb" column -> error
-        ["LOG-001", "Monitoring", "Logging", "Security events", "Security event forwarding",
+        ["LOG-001", "Logging", "Logging", "Security events", "Security event forwarding",
          "Security events shall be forwarded to the central SIEM.", "High", "High", "IEC 62443-4-2", "CR 2.8", "SL 2", None],
-        ["LOG-002", "Monitoring", "Audit", "Administration", "Audit logs",
+        ["LOG-002", "Logging", "Audit", "Administration", "Audit logs",
          "Administrative actions shall be kept in tamper evident audit logs.", "Medium", "High", "ISO/IEC 27001", "A.8.15", "", None],
         ["LOG-003", "Monitoring", "Certificates", "Operations", "Certificate expiry monitoring",
          "Certificate expiry dates should be monitored.", "Low", "Medium", "BSI IT-Grundschutz", "OPS.1.1.5", "", None],

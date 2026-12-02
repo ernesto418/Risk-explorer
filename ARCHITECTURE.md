@@ -329,6 +329,8 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      (`ui.draft`).
    - *Content filters* (`FILTER_FIELDS`, `filterMatcher`, `filterSet`): one condition on one attribute of one object
      type — contains / does not contain a word or phrase (case-insensitive, optional whole word) / is empty / is not empty.
+     An attribute with `choices` (the requirements’ Main category, D34) also offers **is one of** / **is not one of** a set
+     of chosen values (`values`; any case, `qChoices` = the fixed list, then the workbook’s other values).
      Every type has “Any attribute” (own attributes, not links) and **Errors** / **Warnings** (title, message, cell text and
      check code of its findings). Built by clicks in `filterDialog`: object type tiles → generic card of the type (every
      attribute with an example value and how many objects have one) → condition with a live preview (count + snippets).
@@ -608,6 +610,7 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 | D31 | “Hide not relevant” also in the Linker (on by default), with the Connections rules | Owner: missing when the column filters were added. |
 | D32 | External **requirements** from a separate workbook: only sheets starting with “HENSOLDT Secure SW req.” (not the one called exactly so), header by names (row 3 from B3; the first word of five headers is unknown and ignored); object type `req`, kept across reloads of the risk workbook; links n:n with mitigation items prepared (`req.rmis`, `rmi.reqs`) but empty — the workbook has no links yet; Connections column right of the groups; a column type of the Linker; indexed by MiniLisa with its own saved index file per requirements workbook; one more file of a workspace | Owner request (2026-12): “the important part is the Linker, where the requirements column can be chosen”; the column right of RMG although it has no direct link to groups, “it will be solved when the column positions become flexible”. Own index file: one index per workbook (D29) and the requirements’ vectors are reused with any risk workbook. Requirements are not part of baselines, logs or History (they are not the risk workbook). |
 | D33 | The Linker helper is called **Linker**. The black explanation box (tooltip, `data-tip`) appears only after the mouse rests 0.5 s on an element (`TIP_DELAY`; at once for keyboard focus) and never on the objects of the Connections columns and the Linker lists (`TIP_NONE` = `.fnode, .lk-row`, children included) | Owner (2026-12): the box covered the neighbouring objects while moving over the columns and appeared too eagerly elsewhere. |
+| D34 | The requirements’ **Main category** is a list attribute: the content filter offers the 16 main categories (`REQ_MAIN_CATEGORIES`, owner's list) and then the other values of the workbook (marked “not in the list”) with **is one of** / **is not one of** (`FILTER_OPS` with `pick`, filter field `values`, any case); the text conditions stay available. Values outside the list are not reported as findings | Owner request (2026-12): choose the category instead of typing it. No finding for other values, since the owner did not ask for a check. |
 
 ## 17. Known limitations and open points
 
@@ -669,7 +672,7 @@ check the size of `dist/`. Add a decision to §16 if it replaces own code.
 
 **18.6 Make an attribute searchable by content filters / extend the search.** Add `{ key, label, from, get(o) }` to
 `FILTER_FIELDS[type]` in `05q-query.js` (`get` returns a text or a list of texts; `rel: true` for values derived from
-links, which “Any attribute” leaves out) — the generic card, preview, matching and library validation pick it up. A new
+links, which “Any attribute” leaves out) — add `choices: () => qChoices(list, values)` for a list attribute (is one of / is not one of) — the generic card, preview, matching and library validation pick it up. A new
 operator of the language goes into `qTokens` / `qParse` / `exprToText` and needs an F16 case; a new filter condition into
 `FILTER_OPS` / `filterMatcher` and an F20 case. Never render a value with anything but `h()`.
 
