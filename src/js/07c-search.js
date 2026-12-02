@@ -421,7 +421,7 @@ function filterDialog(prev, api) {
         return h('button.gfield' + (st.field === fd.key ? '.on' : '') + (fd.cat ? '.gissue.cat-' + fd.cat : '') + (fd.any ? '.any' : ''), {
           type: 'button', role: 'option', data: { field: fd.key }, 'aria-selected': String(st.field === fd.key),
           tip: (fd.from ? fd.from + '\n' : '') + n + ' of ' + pool.length + ' have a value' + (ex && !fd.any ? '\ne.g. ' + truncate(ex, 160) : ''),
-          onclick: () => { st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
+          onclick: () => { if (st.field !== fd.key) st.values = []; st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
         }, h('span.gfield-l', fd.cat ? h('span.ibadge.cat-' + fd.cat, icon(ISSUE_CATS[fd.cat].icon, 11)) : fd.any ? icon('search', 13) : null, fd.label),
           h('span.gfield-v', fd.any ? 'all text of the ' + t.label.toLowerCase() : ex ? truncate(ex, 90) : '—'), h('span.gfield-n', { tip: n + ' of ' + pool.length + ' have a value' }, String(n)));
       }))));

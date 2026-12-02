@@ -10,7 +10,7 @@
   'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
   MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KCnoutai9Y5XqFwEmpkOVQOg/Fgy1pAyvL2E2wzRGrw=' 'wasm-unsafe-eval'; style-src 'sha256-3kFoBcaEVvmQMB2/mFLcu67CN7MclyL/FTaMDofTOq0='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EJYBA4PWxiviEYJNKMn9MwQxyJ0tpStxZHvxpfeqJ7o=' 'wasm-unsafe-eval'; style-src 'sha256-3kFoBcaEVvmQMB2/mFLcu67CN7MclyL/FTaMDofTOq0='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>
@@ -1745,9 +1745,12 @@ const REQ_COLS = {
   originPriority: [/^requirement origin priority$/, 'Requirement origin priority'],
   modalVerb: [/^requirement origin modal verb$/, 'Requirement origin modal verb'],
 };
-/** The main categories of the requirements (owner, 2026-12), offered as choices by the content filter of “Main category”
-    (“is one of” / “is not one of”, 05q-query.js); values of the workbook outside this list are offered too, marked. */
-const REQ_MAIN_CATEGORIES = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity',
+/** The main categories and sub-categories of the requirements (owner, 2026-12), offered as choices by the content filters
+    of “Main category” / “Sub-category” (“is one of” / “is not one of”, 05q-query.js); values of the workbook outside these
+    lists are offered too, marked. */
+const REQ_MAIN_CATEGORIES = ['Prepare Organization', 'Protect the Software', 'Produce well-secured Software - Technical Architecture',
+  'Produce well-secured Software - DevSecOps', 'Respond to Vulnerabilities', 'Other topics'];
+const REQ_SUB_CATEGORIES = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity',
   'Web frontend security', 'Container', 'Error handling', 'WebRTC', 'Encoding and Sanitization', 'Secure Coding & Secure Architecture', 'Configuration',
   'Logging', 'File handling', 'Session Management'];
 /** The requirements workbook currently open: file, browser handle (for workspaces / reload), SHA-256, model. */
@@ -2923,7 +2926,7 @@ const FILTER_FIELDS = {
   /* requirements workbook (04r-reqs.js): the twelve columns of its sheets, and the part of the sheet name after the prefix */
   req: [
     { key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'description', label: 'Description' },
-    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”', choices: () => qChoices(REQ_MAIN_CATEGORIES, M.reqs.map((q) => q.mainCategory)) }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”' },
+    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”', choices: () => qChoices(REQ_MAIN_CATEGORIES, M.reqs.map((q) => q.mainCategory)) }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”', choices: () => qChoices(REQ_SUB_CATEGORIES, M.reqs.map((q) => q.subCategory)) },
     { key: 'reqGroup', label: 'Group', from: 'Column “… Group”' },
     { key: 'prioMil', label: 'Implementation priority (mil.)', from: 'Column “… Implementation Priority (mil.)”' }, { key: 'prioCiv', label: 'Implementation priority (civ.)', from: 'Column “… Implementation Priority (civ.)”' },
     { key: 'stdOrigin', label: 'Requirement standard origin' }, { key: 'stdOriginId', label: 'Requirement standard origin ID' },
@@ -4379,7 +4382,7 @@ function filterDialog(prev, api) {
         return h('button.gfield' + (st.field === fd.key ? '.on' : '') + (fd.cat ? '.gissue.cat-' + fd.cat : '') + (fd.any ? '.any' : ''), {
           type: 'button', role: 'option', data: { field: fd.key }, 'aria-selected': String(st.field === fd.key),
           tip: (fd.from ? fd.from + '\n' : '') + n + ' of ' + pool.length + ' have a value' + (ex && !fd.any ? '\ne.g. ' + truncate(ex, 160) : ''),
-          onclick: () => { st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
+          onclick: () => { if (st.field !== fd.key) st.values = []; st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
         }, h('span.gfield-l', fd.cat ? h('span.ibadge.cat-' + fd.cat, icon(ISSUE_CATS[fd.cat].icon, 11)) : fd.any ? icon('search', 13) : null, fd.label),
           h('span.gfield-v', fd.any ? 'all text of the ' + t.label.toLowerCase() : ex ? truncate(ex, 90) : '—'), h('span.gfield-n', { tip: n + ' of ' + pool.length + ' have a value' }, String(n)));
       }))));

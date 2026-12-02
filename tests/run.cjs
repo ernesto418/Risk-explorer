@@ -722,25 +722,31 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq([(await page.textContent('.nav-i[data-view="linker"] span')).trim(), (await page.textContent('.view-head h1')).includes('Linker'), (await page.textContent('#main')).includes('Linker helper')], ['Linker', true, false], 'called Linker');
     await page.mouse.move(5, 5); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
   });
-  await test('F34', 'Requirements “Main category” filter: chosen from the list of main categories (and the workbook’s other values, marked); “is one of” / “is not one of”, any case; saved in the library and validated when loaded', async () => {
-    const CATS = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity', 'Web frontend security', 'Container', 'Error handling', 'WebRTC',
+  await test('F34', 'Requirements “Main category” and “Sub-category” filters: chosen from their lists (and the workbook’s other values, marked); “is one of” / “is not one of”, any case; saved in the library and validated when loaded', async () => {
+    const MAIN = ['Prepare Organization', 'Protect the Software', 'Produce well-secured Software - Technical Architecture', 'Produce well-secured Software - DevSecOps', 'Respond to Vulnerabilities', 'Other topics'];
+    const SUB = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity', 'Web frontend security', 'Container', 'Error handling', 'WebRTC',
       'Encoding and Sanitization', 'Secure Coding & Secure Architecture', 'Configuration', 'Logging', 'File handling', 'Session Management'];
-    const ids = (pick, not) => REQ_EXP.filter((x) => pick.map((v) => v.toLowerCase()).includes(x.mainCategory.toLowerCase()) !== !!not).map((x) => x.id || '(Comms, row 8)').sort();
+    const ids = (field, pick, not) => REQ_EXP.filter((x) => pick.map((v) => v.toLowerCase()).includes(x[field].toLowerCase()) !== !!not).map((x) => x.id || '(Comms, row 8)').sort();
+    const pickOf = () => page.evaluate(() => [...document.querySelectorAll('#fb-pick .fb-pick-i')].map((b) => [b.dataset.value, b.classList.contains('extra')]));
+    const tick = async (vals) => { for (const v of vals) await page.click('#fb-pick .fb-pick-i[data-value="' + v + '"]'); };
     await lkReset(); await nav(page, 'overview'); await nav(page, 'linker'); await page.selectOption('#lk-type-R', 'req'); await page.waitForTimeout(200);
     await page.click('#lk-R-new-filter'); await page.click('.gfield[data-field="mainCategory"]'); await page.waitForTimeout(150);
     const ops = await page.evaluate(() => [...document.querySelectorAll('.fb-cond .seg button')].map((b) => [b.textContent, b.classList.contains('on')]));
     eq(ops.slice(0, 2), [['is one of', true], ['is not one of', false]], 'list conditions offered first, “is one of” chosen');
-    eq(await page.evaluate(() => [...document.querySelectorAll('#fb-pick .fb-pick-i')].map((b) => [b.dataset.value, b.classList.contains('extra')])),
-      CATS.map((c) => [c, false]).concat([['Monitoring', true]]), 'the 16 main categories in order, then the workbook’s other value, marked');
-    for (const c of ['Authentication', 'Logging']) await page.click('#fb-pick .fb-pick-i[data-value="' + c + '"]');
-    eq(await page.textContent('#fb-count'), String(ids(['Authentication', 'Logging']).length), 'is one of Authentication, Logging');
-    await page.click('#fb-pick .fb-pick-i[data-value="Data Protection"]');
-    eq(await page.textContent('#fb-count'), String(ids(['Authentication', 'Logging', 'Data Protection']).length), 'any case: “data protection” in the workbook is Data Protection');
+    eq(await pickOf(), MAIN.map((c) => [c, false]).concat([['Monitoring', true]]), 'main categories: the six of the list in order, then the workbook’s other value, marked');
+    const T = 'Produce well-secured Software - Technical Architecture';
+    await tick(['Protect the Software', T]);
+    eq(await page.textContent('#fb-count'), String(ids('mainCategory', ['Protect the Software', T]).length), 'is one of two main categories (any case: one is written in lower case in the workbook)');
+    /* the same choice for the sub-category */
+    await page.click('.gfield[data-field="subCategory"]'); await page.waitForTimeout(150);
+    eq(await pickOf(), SUB.map((c) => [c, false]).concat([['Certificates', true]]), 'sub-categories: the sixteen of the list in order, then the workbook’s other value, marked');
+    await tick(['Authentication', 'Logging', 'Data Protection']);
+    eq(await page.textContent('#fb-count'), String(ids('subCategory', ['Authentication', 'Logging', 'Data Protection']).length), 'is one of three sub-categories (any case)');
     await page.click('.fb-cond .seg button:text-is("is not one of")');
-    eq(await page.textContent('#fb-count'), String(ids(['Authentication', 'Logging', 'Data Protection'], true).length), 'is not one of: the others');
+    eq(await page.textContent('#fb-count'), String(ids('subCategory', ['Authentication', 'Logging', 'Data Protection'], true).length), 'is not one of: the others');
     await page.click('#fb-save-add'); await page.waitForTimeout(300);
-    eq(await qCol2('R'), ids(['Authentication', 'Logging', 'Data Protection'], true), 'saved and applied: the column keeps exactly those requirements');
-    const lib = await page.evaluate(() => { const { searchLib, libItemFrom } = window.__rre.Q, it = searchLib.items.find((x) => x.field === 'mainCategory');
+    eq(await qCol2('R'), ids('subCategory', ['Authentication', 'Logging', 'Data Protection'], true), 'saved and applied: the column keeps exactly those requirements');
+    const lib = await page.evaluate(() => { const { searchLib, libItemFrom } = window.__rre.Q, it = searchLib.items.find((x) => x.field === 'subCategory');
       const bad = [{ ...it, name: 'b1', values: [] }, { ...it, name: 'b2', values: [3] }, { ...it, name: 'b3', field: 'title' }, { ...it, name: 'b4', op: 'is', values: undefined }].map((x) => libItemFrom(x));
       return { op: it.op, values: it.values, again: JSON.stringify(libItemFrom(JSON.parse(JSON.stringify(it)))) === JSON.stringify(it), bad }; });
     eq(lib, { op: 'isnot', values: ['Authentication', 'Logging', 'Data Protection'], again: true, bad: [null, null, null, null] }, 'library entry: the chosen values; loaded again unchanged; invalid entries refused (no value, not text, a field without a list)');
