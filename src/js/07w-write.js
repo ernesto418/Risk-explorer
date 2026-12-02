@@ -4,6 +4,7 @@
  *   baselines/    exact copies of the workbook (.xlsx) at a point in time            — write mode only
  *   change-logs/  one JSON per baseline: who, when, what changed since the previous   — write mode only
  *   <workbook>.<time>.rre-index.json  the MiniLisa search index of that workbook   — also in read-only mode
+ *   <requirements>.<time>.rre-req-index.json  the same for the requirements workbook (04r-reqs.js)
  *   README.txt    what each file is, and that they are as confidential as the workbook — written once
  * The workbook itself is never modified (writeWorkbookFile is the deprecated editing path, §11). Deleting is possible
  * only for the kinds listed as deletable — today only the search index (safeDelete).
@@ -56,7 +57,7 @@ async function listFiles(dir, rx) { const out = []; for await (const [name, hnd]
 const SAFE_KINDS = {
   [BASE_DIR]: { sub: BASE_DIR, rx: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,80}\.(xlsx|xlsm)$/, writeMode: true },
   [LOG_DIR]: { sub: LOG_DIR, rx: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,60}\.json$/, writeMode: true },
-  index: { sub: null, rx: /^[\w .-]{1,80}\.\d{4}-\d{2}-\d{2}_\d{6}-\d{3}\.rre-index\.json$/, writeMode: false, deletable: true },
+  index: { sub: null, rx: /^[\w .-]{1,80}\.\d{4}-\d{2}-\d{2}_\d{6}-\d{3}\.rre-(req-)?index\.json$/, writeMode: false, deletable: true }, // rre-req-index: of the requirements workbook
   readme: { sub: null, rx: /^README\.txt$/, writeMode: false },
 };
 const SAFE_NAME = Object.fromEntries(Object.entries(SAFE_KINDS).map(([k, v]) => [k, v.rx]));
@@ -72,6 +73,9 @@ const README_TEXT = ['Risk Explorer save data', '=======================', '',
   '      mitigation item, group, threat, assumption, component), the object IDs, a hash of each object\'s text, and the',
   '      SHA-256 of the workbook and of the search model it was made from. Only the newest one of each workbook is kept;',
   '      the tool replaces it when the workbook changes. Deleting it is safe: it is computed again.',
+  '  <requirements workbook>.<date>_<time>-<ms>.rre-req-index.json',
+  '      The same for the requirements workbook opened next to the risk analysis (one vector per requirement); as',
+  '      confidential as the requirements workbook. Only the newest one of each requirements workbook is kept.',
   '  baselines/    exact copies of the workbook at a point in time (only written in write mode).',
   '  change-logs/  one JSON file per baseline: who, when, and what changed since the previous baseline (write mode).',
   '  README.txt    this file (written once).', ''].join('\n');

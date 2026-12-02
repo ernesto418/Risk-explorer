@@ -10,6 +10,7 @@ const TYPES = {
   risk: { label: 'Risk', plural: 'Risks', icon: 'risk' },
   rmi: { label: 'Mitigation item', plural: 'Mitigation items', icon: 'rmi' },
   group: { label: 'Mitigation group', plural: 'Mitigation groups', icon: 'group' },
+  req: { label: 'Requirement', plural: 'Requirements', icon: 'req' }, // from the requirements workbook (04r-reqs.js)
 };
 
 let M = null; // current model
@@ -42,6 +43,7 @@ function objTitle(o) {
     case 'rmi': return rmiText(o);
     case 'group': return o.name;
     case 'assumption': return o.title;
+    case 'req': return o.title;
     default: return '';
   }
 }
@@ -145,7 +147,7 @@ function section(title, content, opts) {
   return h('details.sec', { open: opts.open !== false }, h('summary', icon('chevron', 12), h('span.sec-t', title), opts.count != null ? h('span.count', opts.count) : null, opts.note ? h('span.sec-note', opts.note) : null), h('div.sec-b', content));
 }
 function field(label, value) { return h('div.field', h('div.field-l', label), h('div.field-v', value == null || value === '' || (Array.isArray(value) && !value.length) ? dash() : value)); }
-function sourceLine(o) { return o.sheet ? h('div.source', icon('file', 12), 'Workbook: “' + o.sheet + '”, row ' + (o.row + 1)) : null; }
+function sourceLine(o) { return o.sheet ? h('div.source', icon('file', 12), (o.book ? 'Requirements workbook “' + o.book + '”, sheet “' + o.sheet + '”' : 'Workbook: “' + o.sheet + '”') + ', row ' + (o.row + 1)) : null; }
 function validityBadge(v) {
   if (!v) return dash();
   const yes = /^(yes|y|valid|true|x|ok|✓|applicable)\b/i.test(v), no = /^(no|n|invalid|not valid|false|not applicable|n\/a)\b/i.test(v);
@@ -204,7 +206,7 @@ function issueRow(it, withObj) {
       it.excerpt ? h('code.excerpt', it.excerpt) : null,
       it.hint ? h('div.issue-hint', it.hint) : null,
       h('div.issue-meta',
-        it.sheet ? h('span.loc', { tip: 'Where to fix it in Excel' }, icon('file', 11), '“' + it.sheet + '”' + (it.cell ? ' · ' + (/^row/.test(it.cell) ? it.cell : 'cell ' + it.cell) : '') + (it.line ? ' · line ' + it.line : '')) : null,
+        it.sheet ? h('span.loc', { tip: 'Where to fix it in Excel' }, icon('file', 11), (it.book ? it.book + ' · ' : '') + '“' + it.sheet + '”' + (it.cell ? ' · ' + (/^row/.test(it.cell) ? it.cell : 'cell ' + it.cell) : '') + (it.line ? ' · line ' + it.line : '')) : null,
         withObj ? it.refs.filter((o) => o.type).slice(0, 4).map((o) => chip(o)) : null)));
 }
 function issuesSection(o) {
@@ -348,6 +350,20 @@ const DETAIL = {
         field('Comment', a.comment ? h('span.text', a.comment) : null)),
       section('Linked risks', riskList(a.risks), { count: a.risks.length, note: 'derived from “Related assumptions” in the risk analysis' }),
       issuesSection(a), sourceLine(a));
+  },
+  req(q, ctx) {
+    const v = (x) => (x ? h('span.text', x) : null);
+    return h('div.detail',
+      ctx.inline ? null : h('p.lead', q.title || h('span.muted', 'No title')),
+      q.description ? h('p.text', q.description) : null,
+      h('div.fields',
+        field('Main category', v(q.mainCategory)), field('Sub-category', v(q.subCategory)), field('Group', v(q.reqGroup)),
+        field('Implementation priority (mil.)', v(q.prioMil)), field('Implementation priority (civ.)', v(q.prioCiv))),
+      section('Origin', h('div.fields',
+        field('Requirement standard origin', v(q.stdOrigin)), field('Requirement standard origin ID', v(q.stdOriginId)),
+        field('Requirement origin priority', v(q.originPriority)), field('Requirement origin modal verb', v(q.modalVerb)))),
+      section('Mitigation items', q.rmis.length ? h('div', q.rmis.map((m) => itemButton(m))) : h('div.muted.small', 'Not linked yet: the requirements workbook has no links to mitigation items (they will be linked n:n).'), { count: q.rmis.length }),
+      issuesSection(q), sourceLine(q));
   },
   component(c) {
     const threats = uniq(c.risks.map((r) => r.threat).filter(Boolean)).sort((a, b) => (a.num || 0) - (b.num || 0));

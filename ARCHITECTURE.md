@@ -40,6 +40,7 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 | Linker helper (two detail windows, link status, Link button, column filters) | §8, §9.11, §9.12, §11 |
 | MiniLisa search (models folder, index, BM25 / cosine, restriction) | §3, §9.12, §9.13, §14, recipe 18.5 |
 | Workspaces (saved access to the workbook and the models folder) | §9.14, §14 |
+| Requirements workbook (reading, `req` objects, Linker / Connections column, its index) | §4.1, §6, §9.8, §9.12, §9.13, §16 D32 |
 | Connections search (logical search, content filters, library, Dominance) | §9.8, §9.11, §14, recipe 18.6 |
 | Baselines, logs, History | §10, §12 |
 | Export | §13 |
@@ -79,6 +80,7 @@ src/js/01-util.js          DOM builder h(), icons, string/number helpers, fuzzy 
 src/js/02-xlsx.js          minimal read-only XLSX/ZIP reader
 src/js/03-config.js        scales, bands, categories, BSI threat catalogue, issue catalogue
 src/js/04-model.js         buildModel(): sheets -> linked objects + all checks
+src/js/04r-reqs.js         the optional requirements workbook: buildReqModel() (sheets “HENSOLDT Secure SW req. …”), RQ, attachReqs()
 src/js/05-ui-core.js       shared UI: chips, pills, badges, object cards, detail renderers, side panel, filters
 src/js/05l-lisa.js         MiniLisa search engine: index of all objects, BM25 + cosine, models folder (pinned SHA-256)
 src/js/05q-query.js        search language of Connections: expression trees, parser/printer, content filters, library, evaluation
@@ -94,6 +96,7 @@ src/js/07z-edit.js         editing the workbook (change sets, XML patching, veri
 src/js/08-main.js          app shell: file opening, navigation, search, dialogs, theme, start-up
 assets/                    icon (svg/png/ico); embedded into the HTML by build.mjs
 sample/make_sample.py      generates the fictional sample workbook (with deliberate mistakes)
+sample/make_requirements.py generates the fictional requirements workbook (mistakes included; --json = what must be read)
 tests/                     run.cjs (Playwright suite), TEST_PLAN.md, xlsx_diff.py, make_fixtures.py, fixtures/,
                            make_model_fixture.py (fictional tiny model in fixtures/models/), .cache/ (engine from npm, git-ignored)
 dist/                      built single file (committed for users)
@@ -104,7 +107,7 @@ dist/                      built single file (committed for users)
 - `node build.mjs` reads every `src/js/*.js` **in alphabetical order**, concatenates them into one
   `(() => { "use strict"; … })()` and inlines it with `styles.css` into `index.template.html`.
   Consequences: all files share one scope (top-level `const`/`function` are visible to later files); **the file name
-  decides load order** (`05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
+  decides load order** (`04-model` < `04r-reqs` < `05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
   may only use what earlier files defined; functions may reference later files because they run after start-up.
 - Before the app, `build.mjs` inlines **`src/vendor/*.js`** (alphabetical, classic-script scope, each ends with `;`;
   `</script` is escaped) and **`src/vendor/*.css`**. Vendor scripts run first and expose their API on `globalThis`;
@@ -117,8 +120,9 @@ dist/                      built single file (committed for users)
   `wasmPaths` is cleared (`lisaLoadDir` does), and such a load is refused by the browser.
 - The icon is embedded as `data:` URIs (`assets/icon.svg`, `icon-32.png`, `icon-256.png`).
 - `node build.mjs --test` writes `dist/risk-register-explorer.test.html` that additionally exposes
-  `window.__rre = { state(), write, hist, safeWrite, snapshot, diffSnapshots, EXPORTS, edit, Q, L, W }` (`Q` = parser, printer,
-  evaluation and library of the search, §9.11; `L` = MiniLisa and the Linker column filter; `W` = workspaces) and adds the
+  `window.__rre = { state(), write, hist, safeWrite, snapshot, diffSnapshots, EXPORTS, edit, Q, L, W, R }` (`Q` = parser, printer,
+  evaluation and library of the search, §9.11; `L` = MiniLisa and the Linker column filter; `W` = workspaces; `R` = the
+  requirements workbook, `RQ` and `buildReqModel`) and adds the
   SHA-256 of the fictional test model (`tests/fixtures/models`) to `MODEL_SHA256`. It is used only by
   tests, deleted after the run, and git-ignored. The shipped file has no hook.
 - Start-up (`08-main.js`, last lines): `initTheme()`, `initTooltip()`, `initFileHandling()`, `renderApp()`.
@@ -135,6 +139,24 @@ breaks ties). Column lookup uses case-insensitive, whitespace-normalised header 
 | **Architecture Assumptions** | One row per assumption, ID `A.<n>`. “Linked risks” is usually empty: links are **derived** from the risks’ “Related assumptions”. |
 | **Risk Mitigation Groups** | One row per group (RMG). **RMI ID**: the RMI IDs of the items in the group, one per line. **Content**: a formula that shows their texts — **not read**, only checked to be a formula. |
 | **Risk mitigations individual** | **Master list of mitigation items (RMI)** and the **only place that holds their text**: RMI ID + Mitigation item; Extended Description, Comment, Responsible. “Groups” and “Assigned” are formulas generated from the group sheet — **not read and not checked**. **Removed**: empty / no = active, yes = removed (any case), other = `F_VALUE` and active. |
+
+### 4.1 Requirements workbook (optional second file, `04r-reqs.js`)
+
+Opened separately (“Requirements…”, `loadReqFile`), read only, kept in `RQ = { file, handle, hash, model }`.
+- **Sheets**: only those whose name (whitespace-normalised, any case) **starts with `REQ_PREFIX` = “HENSOLDT Secure SW
+  req.” and has something after it** (`isReqSheet`); the sheet called exactly the prefix and every other sheet are
+  ignored. A workbook without such a sheet is refused (the open requirements stay).
+- **Header row** by names (`findHeader` with ID, Title, Description; normally row 3 from B3). Columns (`REQ_COLS`): `ID`,
+  `Title`, `Description`, `Requirement standard origin`, `… origin ID`, `Requirement origin priority`, `… modal verb` by
+  exact name; `<word> Main Category`, `<word> Sub-category`, `<word> Group`, `<word> Implementation Priority (mil.)` /
+  `(civ.)` by the end of the name — the first word is unknown and not needed. A missing column is `F_STRUCT` (the sheet
+  is still read), a sheet without header row `F_STRUCT` (not read).
+- **Rows**: every row with an ID, a title or a description is one requirement (`req`); rows with other notes only are
+  skipped. Checks: no ID `F_MISSING_ID`, an ID twice in the workbook (any sheets) `C_DUP_ID` (the second one gets the key
+  `ID#sheet!row`), no title `W_MISSING`. The ID format is not checked (unknown). Findings carry `book` (the file name),
+  shown before the sheet in Errors & warnings and in the export.
+- **Links**: requirements will be linked **n:n with mitigation items**; the workbook has no link column yet, so
+  `req.rmis`, `req.risks` and `rmi.reqs` are empty (D32).
 
 Core domain rules (implemented in §6):
 - **Risk index = frequency value × effects value** (rarely 2, medium 3, frequently 6, very frequently 7;
@@ -170,7 +192,16 @@ Core domain rules (implemented in §6):
 `buildModel(wb, fileInfo)` → `M` with:
 `assumptions, threats, risks, rmis, groups, components, issues`, maps `M.by.<type>` (keyed by ID; RMIs by `m.key`),
 `sheetReport`, `sheetNames`, `sheetObj` (raw sheets by role), `cols` (column index per field and role),
-`lastRow` (per role, for appending), `wb`, `stats`.
+`lastRow` (per role, for appending), `wb`, `stats`, and `reqs` / `by.req` (empty until `attachReqs`).
+
+**Requirements** (§4.1) are built by `buildReqModel(wb, fileInfo)` → `{ file, reqs, by, issues, sheetReport, found, read }`
+and put into the current model by `attachReqs()` after every `buildModel` and every requirements load / close:
+`M.reqs`, `M.by.req`, `M.issues = M.ownIssues + their findings` (numbered after the workbook's), `M.stats.cats`; it also
+clears the name and filter caches of the search. The same `req` objects survive reading the risk workbook again (they
+link nothing). `req`: `id, key, title, description, mainCategory, subCategory, reqGroup, prioMil, prioCiv, stdOrigin,
+stdOriginId, originPriority, modalVerb, topic` (sheet name after the prefix), `sheet, row, seq` (workbook order), `book`,
+`rmis[], risks[]` (empty). In the search dimensions (`qRiskDims`) a risk reaches requirements through its items
+(`rmi.reqs`); requirements without visible risks are anchors of their own (`flowAnchors`).
 
 Order inside `buildModel` (matters for cross-references):
 1. locate sheets and columns; 2. groups (IDs and raw “RMI ID” only); 3. assumptions; 4. RMI master list (by ID, text
@@ -222,7 +253,8 @@ Change values here, never hard-code them in views. Issue codes are referenced by
 - **State**: global `M` (model) and `state` (`file, handle, hash, view, drawer stack, expanded cards, ui.<view>
   filters`). Views keep their filter state in `state.ui.<view>` so it survives navigation. The Connections search is
   `state.ui.flow.focus` (an expression tree or null, §9.11); the library of content filters and saved searches is the
-  global `searchLib` (in memory only).
+  global `searchLib` (in memory only). The optional requirements workbook is the global `RQ` (§4.1); after reading
+  either workbook `remapUi()` (08-main.js) remaps the searches and the Linker windows by type and ID.
 - **Routing**: `location.hash` `#/<view>` → `showView()` renders `VIEWS[key]()` into `<main>`, then appends the
   view’s **Add** button (§11) and **Export** button (§13) to the view header.
 - **Side panel** (`openObj(o)`, `renderDrawer`): stack with back button; content from `DETAIL[type]`; plus Edit
@@ -244,7 +276,10 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    Focus = the **search**, an expression tree (`state.ui.flow.focus`, §9.11), evaluated from the risks or — with
    **Dominance** on — from the dominant column chosen with the crown (`state.ui.flow.dom`, §9.11). A plain click adds the object with AND;
    a Ctrl/Cmd+click batch (applied on key release) adds one OR term per object type. The search can also be typed
-   (search field with autocompletion) and combined with content filters and saved searches (§9.11). Every change goes
+   (search field with autocompletion) and combined with content filters and saved searches (§9.11). `FLOW_ORDER` ends
+   with **`req`, right of the groups** (owner, D32), although requirements will link to items: edges between neighbouring
+   columns are drawn per risk, so group → requirement edges come through risks (none today: no links). Without a
+   requirements workbook the column says so and offers “Open requirements…”. Every change goes
    through `setFocus(expr, {cols, refocus})` inside the view. Hover highlights only objects linked through the
    hovered object’s own risks (as far as the search shows them for each risk). Single click is delayed 280 ms; a double
    click (also a slow one on the same spot within 650 ms) opens details and never changes the focus (`clickTimer`,
@@ -320,13 +355,15 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    (chips, item buttons, risk rows) open in the same window because the window renders `detailBody` inside
    `withOpener(fn, …)` (§8). The bar above shows the two open objects and how they are linked in the workbook
    (`lkRelation`: risk–item by the risk’s “RMI ID” cell with its line, item–group by the group’s “RMI ID” cell,
+   requirement–item by `req.rmis` (none yet: “Not linked … no links to mitigation items yet”),
    risk–assumption, risk–component, risk–threat, risk–group through items; every other pair through shared risks; same
    type = compare). **Link** has `aria-disabled` and only shows why it does not work: it calls no write function and
    changes nothing (test F24). **Hide not relevant** (`ui.hideNR`, on by default, D31): as in Connections, not-relevant
    risks and threats whose risks are all not relevant leave the lists (`lkPool`), so the filters and MiniLisa only see
    the visible objects, and highlights ignore links through hidden risks (`lkRelation(a, b, vis)`); the windows and the
    bar still show the workbook as it is (test F28). After reading a workbook again the open objects, the filters and “Similar to” are
-   remapped by type and ID.
+   remapped by type and ID. **Requirements** (`req`, D32) are one more column type (`LK_TYPES`), listed in workbook order;
+   without a requirements workbook the column offers “Open requirements…”.
    - *Column filter* (`lkCheck`, `lkFilter`, `lkUsable`; D28): only objects, content filters and saved searches of the
      column’s type. An ID of another type (`RMI-003` in a risk column), or a filter / saved search of another type, is
      refused with a hint (“create a content filter: “Any attribute” contains RMI-003”); Apply and Enter do nothing. The
@@ -335,7 +372,7 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      reach every search: `searchFocuses`). Changing the column type clears its filter. Evaluation: every term is a set of
      objects of the type, combined per object (`qBool` with `d = {[T]: [o]}`).
 13. **MiniLisa** (`05l-lisa.js`; D26) — one index per workbook over every object (risks, items, groups, threats,
-   assumptions, components); text = the object’s own attributes (`fieldValues` of “Any attribute”). **Keywords**: BM25
+   assumptions, components, and the requirements of an open requirements workbook — rebuilt when either changes); text = the object’s own attributes (`fieldValues` of “Any attribute”). **Keywords**: BM25
    with prefix/infix matching and quoted phrases (`MiniLisa.KeywordIndex`, `applyPhrases`). **Meaning**: e5 vectors
    (mean of the token vectors, normalised; “passage: ” / “query: ” prefixes) and exact cosine (`MiniLisa.vectorSearch`).
    Both fused with Reciprocal Rank Fusion, at most `LISA_LIMIT` = 40 results, semantic hits more than 0.08 below the best
@@ -362,8 +399,14 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    the saved one is up to date (same workbook SHA-256, nothing computed) and deletes the older index files of the
    workbook with `safeDelete`; one that another program holds stays, is reported in the card and is deleted at a later
    save. The workbook SHA-256 in the index tells whether it is up to date. Only the newest index of a workbook is kept.
+   **Per source** (`lisaSources`, D32): the risk workbook's index holds every object but the requirements; the
+   requirements are saved in their own file `<requirements workbook>.<stamp>.rre-req-index.json` with the SHA-256 of the
+   requirements workbook — read, reused, written and deleted the same way, independently (`lisa.computedBy[wb|req]`,
+   `lisa.saved` / `lisa.savedReq`, published together after the older files were deleted). The different ending keeps
+   the files of one workbook from ever matching the name pattern of the other.
 14. **workspaces** (`07s-workspaces.js`; D27) — a workspace = `{ id, name, created, updated, workbook: {name, handle},
-   models: {name, handle} | null, save: {name, handle} | null }` in IndexedDB `rre-workspaces` (store `workspaces`),
+   reqs: {name, handle} | null, models: {name, handle} | null, save: {name, handle} | null }` (`reqs` = the requirements
+   workbook, read; opening a workspace without it closes the open requirements; records saved before have no `reqs`) in IndexedDB `rre-workspaces` (store `workspaces`),
    nothing else; `save` = the folder chosen for the search index (§10). The database is
    created by the first Save only (listing checks `indexedDB.databases()` first); writes only in `wsWrite` (`wsPut`,
    `wsDel`; test S7). Save needs the browser’s access to the workbook (`state.handle`: opened with Open… or dropped;
@@ -400,7 +443,7 @@ workbook’s folder, the same repository; D29):
 |---|---|---|---|
 | `baselines` | `Risk Explorer save data/baselines/` | write mode only (`write.dir`) | no |
 | `change-logs` | `Risk Explorer save data/change-logs/` | write mode only | no |
-| `index` | `Risk Explorer save data/<workbook>.<YYYY-MM-DD_HHMMSS-mmm>.rre-index.json` | also read-only (`save.dir`, else `write.dir`) | **yes** (the only one) |
+| `index` | `Risk Explorer save data/<workbook>.<YYYY-MM-DD_HHMMSS-mmm>.rre-index.json`, and `….rre-req-index.json` for the requirements workbook | also read-only (`save.dir`, else `write.dir`) | **yes** (the only one) |
 | `readme` | `Risk Explorer save data/README.txt` | with the first file written there, once | no |
 
 Write mode (`write = { on, author, dir }`) is enabled with a name and a folder picked with `showDirectoryPicker`.
@@ -493,6 +536,9 @@ The Connections export states the search as text and the definition of every `@n
   is rendered as text (test S5 with injection fixture).
 - Disk writes only via §10 guards; the only deletion is `safeDelete` for the search index (`removeEntry` allowed by S1
   only there).
+- The requirements workbook (§4.1) is read like the risk workbook: one file the user chooses, read only, never written.
+  The requirements' search index (`.rre-req-index.json`) is kept in the same `Risk Explorer save data` folder and is as
+  confidential as the requirements workbook (README.txt says so).
 - Files on disk: only in `Risk Explorer save data/` of a folder the user picks (§10). The saved search index is
   derived from the workbook and is as confidential as it: the folder is chosen after a warning, should be the
   workbook’s own folder (checked by name and SHA-256), and README.txt says so. A saved index is read as untrusted data.
@@ -518,7 +564,9 @@ Write tests use the browser’s private file system (OPFS) and shimmed pickers �
 (regenerates sample, LibreOffice copy, Excel-style rich-text copy, injection and broken files) and
 `python3 tests/make_model_fixture.py` (a fictional tiny stand-in for the search model with the real file names and
 inputs/outputs — one fixed vector per word of the sample — in `tests/fixtures/models/busqueda/`; needs onnx, tokenizers,
-numpy). The real model is never needed. The real engine binary (27 MB) is fetched once by `run.cjs` with
+numpy). `sample/make_requirements.py` writes the fictional requirements workbook (`tests/fixtures/requirements.xlsx`,
+copied to `sample/`; `make_fixtures.py` also writes `requirements-modified.xlsx` with one title changed);
+`--json` prints what must be read, the expectation of test F30. The real model is never needed. The real engine binary (27 MB) is fetched once by `run.cjs` with
 `npm pack onnxruntime-web@<ENGINE_VERSION>` into the git-ignored `tests/.cache/` and checked against `ENGINE_SHA256`.
 MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files in OPFS and the shimmed pickers.
 **Every change must keep the suite green; add a test for every new rule or editable field.**
@@ -558,6 +606,7 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 | D29 | Everything the tool writes goes into `Risk Explorer save data/` of a folder the user picks: baselines/ and change-logs/ (write mode), the MiniLisa index (one file per workbook, also in read-only mode, only the newest kept, reused by text hash, up to date when its workbook SHA-256 matches) and README.txt (written once). The folder for the index is chosen after a warning that it is as confidential as the workbook and belongs in the same repository | Owner decisions (2026-12): through safeWrite, one folder for all, the index directly in it, a README stating the confidentiality; read-only is fine because the workbook can never be touched; keep working with the previous index until the new one is ready; recompute only what changed. Old folders at the repository root are not read (not in use). |
 | D30 | A guarded deletion, `safeDelete`, that only accepts kinds listed as deletable — today only the search index | Owner: only one index version is kept, so the older one must go once the new one is ready and no other program holds it. Everything else stays append-only / never deleted. |
 | D31 | “Hide not relevant” also in the Linker helper (on by default), with the Connections rules | Owner: missing when the column filters were added. |
+| D32 | External **requirements** from a separate workbook: only sheets starting with “HENSOLDT Secure SW req.” (not the one called exactly so), header by names (row 3 from B3; the first word of five headers is unknown and ignored); object type `req`, kept across reloads of the risk workbook; links n:n with mitigation items prepared (`req.rmis`, `rmi.reqs`) but empty — the workbook has no links yet; Connections column right of the groups; a column type of the Linker helper; indexed by MiniLisa with its own saved index file per requirements workbook; one more file of a workspace | Owner request (2026-12): “the important part is the Linker helper, where the requirements column can be chosen”; the column right of RMG although it has no direct link to groups, “it will be solved when the column positions become flexible”. Own index file: one index per workbook (D29) and the requirements’ vectors are reused with any risk workbook. Requirements are not part of baselines, logs or History (they are not the risk workbook). |
 
 ## 17. Known limitations and open points
 
@@ -582,6 +631,11 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
   restricted; duplicate IDs (C_DUP_ID) are written in a search as their first object; the library is lost when the tab
   is closed unless it was downloaded.
 - Not tested against real Microsoft Excel files in CI (LibreOffice/openpyxl only); Excel-written fixture is simulated.
+- Requirements (D32): not linked yet (no link column in the workbook; the Link button does not write); the Connections
+  column is fixed right of the groups and its edges would come through risks; the prefix of the sheet names is fixed in
+  `REQ_PREFIX`; the ID format is not checked; there is no Requirements list view or export of its own (the Linker,
+  Connections, global search, side panel and Errors & warnings show them); the requirements workbook is not watched for
+  changes (reload it from its chip); not part of baselines, change logs or History.
 
 ## 18. Recipes
 

@@ -101,13 +101,13 @@ function exprRemap(n) {
 }
 
 /* ---- names: how objects are written in a search ------------------------------------------------ */
-const Q_TYPE_ALIAS = { component: 'component', comp: 'component', assumption: 'assumption', asm: 'assumption', threat: 'threat', risk: 'risk', rmi: 'rmi', item: 'rmi', group: 'group', rmg: 'group' };
+const Q_TYPE_ALIAS = { component: 'component', comp: 'component', assumption: 'assumption', asm: 'assumption', threat: 'threat', risk: 'risk', rmi: 'rmi', item: 'rmi', group: 'group', rmg: 'group', req: 'req', requirement: 'req' };
 let qNamesOf = null, qNamesMap = null;
 /** lower-case label (ID, or name of a component) -> objects; removed mitigation items are not searchable. */
 function qNames() {
   if (qNamesOf === M && qNamesMap) return qNamesMap;
   const idx = new Map();
-  for (const list of [M.components, M.assumptions, M.threats, M.risks, M.rmis, M.groups]) {
+  for (const list of [M.components, M.assumptions, M.threats, M.risks, M.rmis, M.groups, M.reqs]) {
     for (const o of list) { const k = objLabel(o).toLowerCase(); if (!k) continue; const l = idx.get(k); if (!l) idx.set(k, [o]); else if (!l.includes(o)) l.push(o); }
   }
   qNamesOf = M; qNamesMap = idx;
@@ -334,6 +334,17 @@ const FILTER_FIELDS = {
     { key: 'items', label: 'Mitigation items', rel: true, from: 'RMI IDs of its “RMI ID” cell and the texts of those items', get: (g) => qIdTitles(g.rmis) },
     { key: 'risks', label: 'Risks addressed', rel: true, from: 'Risks that use its items', get: (g) => qIdTitles(g.risks) },
   ],
+  /* requirements workbook (04r-reqs.js): the twelve columns of its sheets, and the part of the sheet name after the prefix */
+  req: [
+    { key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'description', label: 'Description' },
+    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”' }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”' },
+    { key: 'reqGroup', label: 'Group', from: 'Column “… Group”' },
+    { key: 'prioMil', label: 'Implementation priority (mil.)', from: 'Column “… Implementation Priority (mil.)”' }, { key: 'prioCiv', label: 'Implementation priority (civ.)', from: 'Column “… Implementation Priority (civ.)”' },
+    { key: 'stdOrigin', label: 'Requirement standard origin' }, { key: 'stdOriginId', label: 'Requirement standard origin ID' },
+    { key: 'originPriority', label: 'Requirement origin priority' }, { key: 'modalVerb', label: 'Requirement origin modal verb' },
+    { key: 'topic', label: 'Sheet', from: 'Name of its sheet after “HENSOLDT Secure SW req.”' },
+    { key: 'rmis', label: 'Mitigation items', rel: true, from: 'Mitigation items linked to it (none yet: the requirements workbook has no links)', get: (q) => qIdTitles(q.rmis) },
+  ],
 };
 const FILTER_ISSUE_FIELDS = [
   { key: 'errors', label: 'Errors', cat: 'consistency', from: 'Format and consistency errors found by the checks (title, message, cell text, check code)', get: (o) => qIssueTexts(o, ['format', 'consistency']) },
@@ -347,7 +358,7 @@ function fieldValues(o, f) {
   return (Array.isArray(v) ? v : [v]).map((x) => str(x)).filter(Boolean);
 }
 /** Objects a filter of this type can find (removed mitigation items are never searched). */
-function qPool(type) { return { component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups }[type] || []; }
+function qPool(type) { return { component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups, req: M.reqs }[type] || []; }
 const qNorm = (s) => String(s).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 const qEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Case-insensitive search of the word (or phrase); `whole` = not inside a longer word. */
@@ -405,14 +416,15 @@ function exprDropRef(n, name) {
 }
 
 /* ---- evaluation ------------------------------------------------------------------------------------------- */
-const Q_DIMS = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group'];
-const qEmptyDims = () => ({ component: [], assumption: [], threat: [], risk: [], rmi: [], group: [] });
+const Q_DIMS = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group', 'req'];
+const qEmptyDims = () => ({ component: [], assumption: [], threat: [], risk: [], rmi: [], group: [], req: [] });
 /**
  * Anchors = everything the Connections view shows without a search: every visible risk (with what it links), plus the
  * objects no visible risk links — items no risk uses (with their groups), groups without items, components and
- * assumptions without visible risks. d[type] = the objects of that type the anchor links.
+ * assumptions and requirements without visible risks. d[type] = the objects of that type the anchor links.
+ * Requirements reach a risk through its mitigation items (rmi.reqs; the requirements workbook has no links yet).
  */
-const qRiskDims = (r) => ({ component: r.components, assumption: r.assumptions, threat: r.threat ? [r.threat] : [], risk: [r], rmi: uniq(r.items.map((o) => o.rmi)), group: r.groups });
+const qRiskDims = (r) => { const rmi = uniq(r.items.map((o) => o.rmi)); return { component: r.components, assumption: r.assumptions, threat: r.threat ? [r.threat] : [], risk: [r], rmi, group: r.groups, req: uniq(rmi.flatMap((m) => m.reqs || [])) }; };
 function flowAnchors(baseRisks) {
   const vis = new Set(baseRisks), out = [];
   for (const r of baseRisks) out.push({ r, d: qRiskDims(r) });
@@ -421,6 +433,7 @@ function flowAnchors(baseRisks) {
   for (const g of M.groups) if (!g.rmis.length) out.push({ o: g, d: { ...qEmptyDims(), group: [g] } });
   for (const c of M.components) if (alone(c)) out.push({ o: c, d: { ...qEmptyDims(), component: [c] } });
   for (const a of M.assumptions) if (alone(a)) out.push({ o: a, d: { ...qEmptyDims(), assumption: [a] } });
+  for (const q of M.reqs) if (alone(q)) out.push({ o: q, d: { ...qEmptyDims(), req: [q] } });
   return out;
 }
 /**
@@ -433,10 +446,10 @@ function flowAnchors(baseRisks) {
 function domAnchors(baseRisks, T) {
   if (T === 'risk') return baseRisks.map((r) => ({ r, o: r, rs: [r], d: qRiskDims(r) }));
   const vis = new Set(baseRisks), active = new Set(M.rmis), via = (rs, f) => uniq(rs.flatMap(f));
-  const list = T === 'threat' ? M.threats.filter((t) => !t.risks.length || t.risks.some((r) => vis.has(r))) : { component: M.components, assumption: M.assumptions, rmi: M.rmis, group: M.groups }[T];
+  const list = T === 'threat' ? M.threats.filter((t) => !t.risks.length || t.risks.some((r) => vis.has(r))) : { component: M.components, assumption: M.assumptions, rmi: M.rmis, group: M.groups, req: M.reqs }[T];
   return list.map((o) => {
     const rs = o.risks.filter((r) => vis.has(r));
-    const d = { component: via(rs, (r) => r.components), assumption: via(rs, (r) => r.assumptions), threat: via(rs, (r) => (r.threat ? [r.threat] : [])), risk: rs, rmi: via(rs, (r) => r.items.map((i) => i.rmi)), group: via(rs, (r) => r.groups) };
+    const d = { component: via(rs, (r) => r.components), assumption: via(rs, (r) => r.assumptions), threat: via(rs, (r) => (r.threat ? [r.threat] : [])), risk: rs, rmi: via(rs, (r) => r.items.map((i) => i.rmi)), group: via(rs, (r) => r.groups), req: via(rs, (r) => qRiskDims(r).req) };
     d[T] = [o];
     if (T === 'rmi') d.group = o.groups;
     if (T === 'group') d.rmi = o.rmis.filter((m) => active.has(m));
@@ -488,7 +501,7 @@ function qRestrict(d, conj) {
   const P = qPos(conj), keep = qKeep;
   const rmi = P.rmi ? keep(d.rmi, P.rmi) : P.group ? d.rmi.filter((m) => m.groups.some((g) => P.group.has(g))) : d.rmi;
   const group = P.group ? keep(d.group, P.group) : d.rmi.length ? uniq(rmi.flatMap((m) => m.groups)) : d.group;
-  return { component: keep(d.component, P.component), assumption: keep(d.assumption, P.assumption), threat: d.threat, risk: d.risk, rmi, group };
+  return { component: keep(d.component, P.component), assumption: keep(d.assumption, P.assumption), threat: d.threat, risk: d.risk, rmi, group, req: keep(d.req, P.req) };
 }
 /**
  * Dominance: what a dominant object (anchor a of type T) that satisfies one conjunction shows — one view per witness

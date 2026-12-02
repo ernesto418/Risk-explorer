@@ -19,11 +19,12 @@
 ICONS.lisa = ['M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z', 'M10.3 10.3 14 14', 'M7 4.6v1.4M7 8v1.4M4.6 7H6M8 7h1.4'];
 ICONS.link = ['M6.6 9.4l2.8-2.8', 'M7.4 4.6l1.1-1.1a2.6 2.6 0 0 1 3.7 3.7l-1.1 1.1', 'M8.6 11.4l-1.1 1.1a2.6 2.6 0 0 1-3.7-3.7l1.1-1.1'];
 const LK_SIDE = { L: 'left', R: 'right' };
-const LK_TYPES = ['risk', 'rmi', 'group', 'threat', 'assumption', 'component'];
-const lkList = (t) => ({ component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups })[t];
+const LK_TYPES = ['risk', 'rmi', 'group', 'req', 'threat', 'assumption', 'component']; // req: the requirements workbook (04r-reqs.js)
+const lkList = (t) => ({ component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups, req: M.reqs })[t];
 const LK_SORT = {
   component: (a, b) => natCmp(a.name, b.name), threat: (a, b) => (a.num || 999) - (b.num || 999) || natCmp(a.id, b.id),
   risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id),
+  req: (a, b) => reqOrder(a, b),
 };
 /* “Hide not relevant” (on by default, as in Connections): not-relevant risks leave the lists, and threats whose risks are
    all not relevant; every other type keeps its objects; highlights ignore links through hidden risks */
@@ -40,6 +41,10 @@ function lkRelation(a, b, vis) {
   if ((p = pair('risk', 'rmi'))) {
     const [r, m] = p, occ = r.items.filter((i) => i.rmi === m);
     return occ.length ? { linked: true, text: r.id + ' lists ' + m.id + ' in its “RMI ID” cell (line ' + occ.map((o) => o.line).join(', ') + ').' } : { linked: false, text: r.id + ' does not list ' + m.id + ' in its “RMI ID” cell.' };
+  }
+  if ((p = pair('req', 'rmi'))) {
+    const [q, m] = p;
+    return q.rmis.includes(m) ? { linked: true, text: q.id + ' is linked to ' + m.id + '.' } : { linked: false, text: q.id + ' is not linked to ' + m.id + ': the requirements workbook has no links to mitigation items yet.' };
   }
   if ((p = pair('rmi', 'group'))) {
     const [m, g] = p;
@@ -184,7 +189,8 @@ VIEWS.linker = function () {
     const lq = ui.lq[side], o2 = lkTop(ui, other(side)), T = ui.types[side];
     const inp = h('input', { type: 'search', id: 'lk-' + side + '-lisa', value: lq.text, placeholder: 'MiniLisa — words or a question…', 'aria-label': 'MiniLisa search in the ' + LK_SIDE[side] + ' column',
       spellcheck: 'false', autocomplete: 'off',
-      oninput: debounce((e) => { lq.text = e.target.value; lq.sim = null; drawRows(side); }, 350),
+      /* late input events are ignored: the field was replaced (e.g. “Similar to” was clicked meanwhile) or Enter already searched this text */
+      oninput: debounce((e) => { if (!e.target.isConnected || (e.target.value === lq.text && !lq.sim)) return; lq.text = e.target.value; lq.sim = null; drawRows(side); }, 350),
       onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); lq.text = e.target.value; lq.sim = null; drawRows(side); } } });
     const sim = h('button.btn.sm.lk-sim', { type: 'button', id: 'lk-' + side + '-sim', disabled: !o2,
       tip: o2 ? 'Find ' + TYPES[T].plural.toLowerCase() + ' similar to ' + objLabel(o2) + ' (open in the ' + LK_SIDE[other(side)] + ' window): MiniLisa searches with its text, among what the filter of this column keeps' : 'Open an object in the ' + LK_SIDE[other(side)] + ' window first',
@@ -213,6 +219,7 @@ VIEWS.linker = function () {
     const all = lkPool(ui, T).slice().sort(LK_SORT[T] || ((a, b) => natCmp(a.id, b.id)));
     const fr = lkFilter(f.focus, T);
     if (fr.error) { counts[side].textContent = '–'; fill(host, emptyState('The filter cannot be used', fr.error)); return; }
+    if (T === 'req' && !RQ.model) { counts[side].textContent = '0'; fill(host, h('div.lk-noreq', emptyState('No requirements workbook open', 'Open the Excel file with the requirement sheets (“' + REQ_PREFIX + ' …”). It is only read.'), h('p', h('button.btn', { type: 'button', id: 'lk-' + side + '-req-open', onclick: pickReqFile }, icon('req', 14), 'Open requirements…')))); return; }
     const kept = fr.set ? all.filter((o) => fr.set.has(o)) : all, q = query(side);
     if (!q) {
       counts[side].textContent = fr.set ? kept.length + ' / ' + all.length : String(all.length);
@@ -281,7 +288,8 @@ VIEWS.linker = function () {
     const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
     const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
       : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
-      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name), h('span.muted', what)];
+      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name),
+        lisa.savedReq ? [h('span', { tip: 'The requirements have their own index file (requirements workbook)' }, ' + requirements: '), h('code.lk-idx-name', { id: 'lk-idx-req' }, lisa.savedReq.name)] : null, h('span.muted', what)];
     return h('div.lk-lisa-s.lk-idx', { id: 'lk-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
       lisa.idxNote ? h('span.lk-err', { id: 'lk-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
       h('button.btn.sm', { type: 'button', id: 'lk-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
@@ -306,7 +314,8 @@ VIEWS.linker = function () {
     h('b', 'In development. '), 'This page is a first version and may change.',
     h('ul',
       h('li', h('b', 'Linking does not work yet: '), 'it needs to write to the workbook, and the write version of the app is in development. The Link button only explains this; nothing is changed.'),
-      h('li', h('b', 'Finding objects: '), 'each column can be filtered like in Connections, then searched with MiniLisa — only among what the filter keeps.'))));
+      h('li', h('b', 'Finding objects: '), 'each column can be filtered like in Connections, then searched with MiniLisa — only among what the filter keeps.'),
+      h('li', h('b', 'Requirements: '), 'choose “Requirements” as the type of a column to list the requirements of the requirements workbook (button “Requirements…” at the top). They are not linked to mitigation items yet.'))));
   const nrSlot = h('div.ctl.nr-slot');
   const drawNR = () => {
     const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;

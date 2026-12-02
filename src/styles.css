@@ -5,7 +5,7 @@
   --text: #0b0b0b; --text-2: #52514e; --muted: #7d7b75; --border: rgba(11, 11, 11, .10); --border-2: rgba(11, 11, 11, .18);
   --accent: #2a78d6; --accent-soft: #cde2fb; --grid: #e1e0d9; --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 14px rgba(0, 0, 0, .04);
   --low: #0ca30c; --medium: #fab219; --high: #d03b3b;
-  --c-assumption: #6250d6; --c-threat: #e87ba4; --c-risk: #2a78d6; --c-rmi: #1baf7a; --c-group: #eb6834; --c-component: #898781;
+  --c-assumption: #6250d6; --c-threat: #e87ba4; --c-risk: #2a78d6; --c-rmi: #1baf7a; --c-group: #eb6834; --c-component: #898781; --c-req: #0f8a9e;
   --i-format: #6250d6; --i-consistency: #d03b3b; --i-warning: #c98500;
   --crown: #f5bd1f; --crown-line: #9a6f00;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -16,7 +16,7 @@
   --bg: #0d0d0d; --surface: #1a1a19; --surface-2: #242422; --surface-3: #30302d;
   --text: #f0efec; --text-2: #c3c2b7; --muted: #918f88; --border: rgba(255, 255, 255, .10); --border-2: rgba(255, 255, 255, .2);
   --accent: #3987e5; --accent-soft: #184f95; --grid: #2c2c2a; --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
-  --c-assumption: #9085e9; --c-threat: #d55181; --c-risk: #3987e5; --c-rmi: #199e70; --c-group: #d95926; --c-component: #898781;
+  --c-assumption: #9085e9; --c-threat: #d55181; --c-risk: #3987e5; --c-rmi: #199e70; --c-group: #d95926; --c-component: #898781; --c-req: #2aa9bd;
   --i-format: #9085e9; --i-consistency: #e66767; --i-warning: #fab219;
   --crown: #fac938; --crown-line: #fac938;
 }
@@ -35,7 +35,7 @@ a { color: inherit; text-decoration: none; }
 
 /* colour hooks */
 .lvl-low { --lvl: var(--low); --lvl-ink: #fff; } .lvl-medium { --lvl: var(--medium); --lvl-ink: #0b0b0b; } .lvl-high { --lvl: var(--high); --lvl-ink: #fff; } .lvl-none { --lvl: var(--surface-3); --lvl-ink: var(--text-2); }
-.t-assumption { --tc: var(--c-assumption); } .t-threat { --tc: var(--c-threat); } .t-risk { --tc: var(--c-risk); } .t-rmi { --tc: var(--c-rmi); } .t-group { --tc: var(--c-group); } .t-component { --tc: var(--c-component); }
+.t-assumption { --tc: var(--c-assumption); } .t-threat { --tc: var(--c-threat); } .t-risk { --tc: var(--c-risk); } .t-rmi { --tc: var(--c-rmi); } .t-group { --tc: var(--c-group); } .t-component { --tc: var(--c-component); } .t-req { --tc: var(--c-req); }
 .cat-format { --ic: var(--i-format); } .cat-consistency { --ic: var(--i-consistency); } .cat-warning { --ic: var(--i-warning); }
 
 /* ---------- shell ---------- */
@@ -548,3 +548,12 @@ button.focus-op:hover { border-color: currentColor; }
 .ws-body { display: flex; flex-direction: column; gap: 14px; }
 .lk-idx { border-top: 1px dashed var(--border); padding-top: 5px; } .lk-idx > .ico { color: var(--low); } .lk-idx .lk-err { display: inline-flex; align-items: center; gap: 4px; }
 code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
+
+/* requirements workbook (04r-reqs.js) */
+.req-chip { max-width: 240px; } .req-chip .ico { color: var(--c-req); }
+/* with two file chips in the top bar, the secondary text shrinks first and the file names stay readable */
+.filechip > * { min-width: 0; } .filechip .ico { flex: none; } .filechip .fname { flex-shrink: 1; min-width: 56px; }
+.filechip .muted { flex-shrink: 6; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1440px) { #req-open .tb-l, .req-chip .muted { display: none; } }
+.lk-noreq { padding: 8px 4px; } .lk-noreq p { display: flex; justify-content: center; margin-top: 8px; }
+.flow-noreq { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }

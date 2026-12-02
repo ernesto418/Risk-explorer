@@ -400,7 +400,8 @@ function filterDialog(prev, api) {
     }
     check();
   };
-  const drawTypes = () => fill(types, FLOW_ORDER.map((t) => h('button.fb-type.t-' + t + (st.type === t ? '.on' : ''), {
+  /* requirements only while a requirements workbook is open (or when the filter is one of them) */
+  const drawTypes = () => fill(types, FLOW_ORDER.filter((t) => t !== 'req' || M.reqs.length || st.type === t).map((t) => h('button.fb-type.t-' + t + (st.type === t ? '.on' : ''), {
     type: 'button', data: { type: t }, 'aria-pressed': String(st.type === t),
     onclick: () => { if (st.type === t) return; st.type = t; if (st.field && !fieldDef(t, st.field)) st.field = null; drawAll(); },
   }, icon(TYPES[t].icon, 18), h('b', TYPES[t].plural), h('span', plural(qPool(t).length, 'object')))));

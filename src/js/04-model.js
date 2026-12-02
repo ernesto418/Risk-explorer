@@ -57,8 +57,8 @@ const rmiName = (m) => (/^rmi/i.test(m.id) ? m.id : 'RMI ' + m.id);
 function buildModel(wb, fileInfo) {
   const M = {
     file: fileInfo, sheetReport: [], sheetNames: {},
-    assumptions: [], threats: [], risks: [], rmis: [], groups: [], components: [], issues: [],
-    by: { assumption: new Map(), threat: new Map(), risk: new Map(), rmi: new Map(), group: new Map(), component: new Map() },
+    assumptions: [], threats: [], risks: [], rmis: [], groups: [], components: [], reqs: [], issues: [],
+    by: { assumption: new Map(), threat: new Map(), risk: new Map(), rmi: new Map(), group: new Map(), component: new Map(), req: new Map() }, // reqs: from the requirements workbook (attachReqs)
   };
   let seq = 0;
   function addIssue(code, msg, o) {
@@ -174,7 +174,7 @@ function buildModel(wb, fileInfo) {
   /* It is the only place that holds the text of an item. Risks and groups refer to items by RMI ID (column “RMI ID”,
      one ID per line); their text columns (“Risk treatment option”, “Content”) are formulas and are not read. */
   const rmiById = new Map(), rmiLoose = new Map(), rmiByText = new Map(), unknownById = new Map(), baseRmis = [];
-  const newRmi = (extra) => { const m = { type: 'rmi', id: '', key: '', text: '', base: false, occ: [], listed: [], groups: [], risks: [], issues: [], ...extra }; M.rmis.push(m); return m; };
+  const newRmi = (extra) => { const m = { type: 'rmi', id: '', key: '', text: '', base: false, occ: [], listed: [], groups: [], risks: [], reqs: [], issues: [], ...extra }; M.rmis.push(m); return m; }; // reqs: linked requirements (none yet, 04r-reqs.js)
   let X = null;
   if (rmiSheet) {
     const sh = rmiSheet.s, name = sh.name;

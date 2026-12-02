@@ -133,7 +133,7 @@ const EXPORTS = {
     const ui = state.ui.issues, q = ui.q.toLowerCase();
     const items = M.issues.filter((it) => (!ui.cats.size || ui.cats.has(it.cat)) && (!q || (it.title + ' ' + it.msg + ' ' + (it.excerpt || '') + ' ' + (it.cell || '') + ' ' + it.refs.map((o) => o.id).join(' ')).toLowerCase().includes(q)));
     return { filter: (ui.cats.size ? 'categories = ' + [...ui.cats].join(', ') : 'all categories') + (q ? '; search = ' + q : ''), sheets: [{ name: 'Findings', cols: [['#', 6], ['Category', 16], ['Check', 34], ['Message', 70], ['Sheet', 22], ['Cell', 8], ['Line', 6], ['Cell text', 50], ['Hint', 40], ['Objects', 16]],
-      rows: items.map((it) => [it.n, { v: ISSUE_CATS[it.cat].label, s: it.cat === 'warning' ? 4 : 5 }, it.title, it.msg, it.sheet || '', it.cell || '', it.line || '', it.excerpt || '', it.hint || '', it.refs.map((o) => objLabel(o)).join('\n')]) }] };
+      rows: items.map((it) => [it.n, { v: ISSUE_CATS[it.cat].label, s: it.cat === 'warning' ? 4 : 5 }, it.title, it.msg, (it.book ? '[' + it.book + '] ' : '') + (it.sheet || ''), it.cell || '', it.line || '', it.excerpt || '', it.hint || '', it.refs.map((o) => objLabel(o)).join('\n')]) }] };
   } },
 };
 
