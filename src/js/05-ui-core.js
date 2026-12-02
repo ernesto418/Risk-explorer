@@ -28,7 +28,7 @@ const state = {
        dom: Dominance — null = off, else the dominant column (the crown) from which the search is evaluated */
     flow: { cols: ['threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, pending: [], hideNR: true, hideNRFlash: false, libOpen: false, dom: null },
     issues: { cats: new Set(), q: '', by: 'type' },
-    /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
+    /* Linker (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
        type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
     linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
       flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
@@ -52,7 +52,7 @@ function objLabel(o) { return o.type === 'component' ? o.name : o.id; }
 function rmiText(m) { return m.text || (m.base ? '(no text in “Mitigation item”)' : 'Unknown RMI ID — not in “' + ((M && M.sheetNames.rmi) || 'Risk mitigations individual') + '”'); }
 /** One mitigation item in a list: RMI ID + text, opens the item. */
 function itemButton(m) { const open = opener(); return h('button.item-text', { type: 'button', tip: m.id + ' — open this mitigation item', onclick: () => open(m) }, h('span.item-id', m.id), rmiText(m)); }
-/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker helper
+/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker
    renders its two detail windows with its own opener (withOpener), so links inside a window stay in that window.
    chip / itemButton / riskRow take the opener when they are created. */
 let objOpener = null;
@@ -420,12 +420,19 @@ function renderDrawer(focus) {
   if (focus === 'issues') { const sec = [...panel.querySelectorAll('.sec-t')].find((x) => x.textContent === 'Issues'); if (sec) sec.scrollIntoView({ block: 'start' }); }
 }
 
-/* ---- tooltip (text only) ------------------------------------------------------------------ */
+/* ---- tooltip (text only): the black explanation box ---------------------------------------------------- */
+/* Shown only after the mouse rests on an element with data-tip for TIP_DELAY ms (or at once when it gets the keyboard
+   focus). Never on the objects of the Connections columns and of the Linker lists (.fnode, .lk-row): there it covered
+   the neighbouring objects; their details open with a click. */
+const TIP_DELAY = 500, TIP_NONE = '.fnode, .lk-row';
 function initTooltip() {
   const tip = h('div.tooltip', { role: 'tooltip' });
   document.body.append(tip);
-  let cur = null;
+  let cur = null, pend = null, timer = null; // cur: shown for it; pend: waiting for it
+  const target = (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); return el && !el.closest(TIP_NONE) ? el : null; };
   const show = (el) => {
+    clearTimeout(timer); timer = null; pend = null;
+    if (!el.isConnected || !el.dataset.tip) return;
     cur = el;
     tip.textContent = el.dataset.tip;
     tip.classList.add('on');
@@ -435,9 +442,14 @@ function initTooltip() {
     x = Math.max(6, Math.min(x, window.innerWidth - tr.width - 6));
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   };
-  const hide = () => { cur = null; tip.classList.remove('on'); };
-  document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el !== cur) show(el); else if (!el && cur) hide(); });
-  document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el); });
+  const hide = () => { clearTimeout(timer); timer = null; pend = null; cur = null; tip.classList.remove('on'); };
+  document.addEventListener('mouseover', (e) => {
+    const el = target(e);
+    if (el && (el === cur || el === pend)) return; // still on the same element
+    hide();
+    if (el) { pend = el; timer = setTimeout(() => show(el), TIP_DELAY); }
+  });
+  document.addEventListener('focusin', (e) => { const el = target(e); if (el && e.target.matches && e.target.matches(':focus-visible')) show(el); }); // keyboard only
   document.addEventListener('focusout', hide);
   document.addEventListener('mousedown', hide);
   document.addEventListener('scroll', hide, true);

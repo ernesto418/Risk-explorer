@@ -77,11 +77,14 @@ everywhere else.
 
 ## What the app shows
 
+The black explanation boxes (tooltips) appear when the mouse rests about half a second on a button or label; not on
+the objects of the Connections columns and of the Linker lists (click them to open their details).
+
 Overview · Risk matrix (risks or threats per cell; before, after, side by side, movement) · Risks · Threats (coverage of
 the 47 elementary threats) · Mitigations (items and groups) · Assumptions · Components (exposure map) · Connections
 (linked columns with hover tracing and a search: click = AND, Ctrl+click = OR, double-click = details, logical
 search, content filters and an optional point of view, *Dominance* — see below; a **Requirements** column, right of the
-mitigation groups, when a requirements workbook is open) · Linker helper (*in development*, with the MiniLisa search and
+mitigation groups, when a requirements workbook is open) · Linker (*in development*, with the MiniLisa search and
 the requirements, see below) · Workspaces (reopen your files with one click) · History (baselines and change logs) · Errors & warnings (format errors,
 consistency errors, warnings, each with sheet, cell and line). Every module can be exported to a new Excel file.
 
@@ -124,7 +127,7 @@ consistency errors, warnings, each with sheet, cell and line). Every module can 
   reads it back — also to share them with colleagues. The Connections export states the search and what each `@name`
   means.
 
-## Linker helper (in development)
+## Linker (in development)
 
 A first version of a page to compare two objects before linking them. Choose the object type of the **left** and the
 **right** column (by default risks and mitigation items). An object opened from the left column shows its details in a

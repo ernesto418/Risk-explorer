@@ -10,7 +10,7 @@
   'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
   MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Hx41wCpAXPMxT+JJHVLArE9iaBSdZQxNywgRCGyVDEE=' 'wasm-unsafe-eval'; style-src 'sha256-CFVIFRVPu/q8mxDSUo/g0SKj9jBZXk3VeHTt/p49N38='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YaXtaXf42HnPvvt6n/F1EdL4PPwrm57wXNNhhBHUrhM=' 'wasm-unsafe-eval'; style-src 'sha256-32CAkemOHL5hFFPxkRq1dEDdJ2nyHrOd2Dzzk23ZJGE='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>
@@ -300,7 +300,7 @@ code.excerpt { display: block; font: 12px/1.45 var(--mono); background: var(--su
 .fnode .ico { color: var(--tc); } .fnode-id { font: 650 11.5px/1 var(--mono); white-space: nowrap; flex: none; } .t-component .fnode-id { font: 600 12.5px/1 var(--font); overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .fnode-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); } .fnode .pill { height: 18px; min-width: 24px; font-size: 11px; }
 .fnode-err { width: 7px; height: 7px; border-radius: 50%; background: var(--i-consistency); flex: none; }
-/* shared with the Linker helper lists: .hl = linked to the hovered (Connections) / open (Linker) object, .focus / .on = outline only */
+/* shared with the Linker lists: .hl = linked to the hovered (Connections) / open (Linker) object, .focus / .on = outline only */
 .fnode:hover, .fnode.hl, .lk-row:hover, .lk-row.hl { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 9%, var(--surface)); } .fnode.focus, .lk-row.on { box-shadow: 0 0 0 2px var(--tc); }
 .flow-wrap.hovering .fnode:not(.hl) { opacity: .3; }
 .edge { fill: none; stroke: var(--text-2); opacity: .22; } .edge.warn { stroke: var(--i-consistency); stroke-dasharray: 4 3; opacity: .7; } .edge.hl { opacity: .95; stroke: var(--text); } .edge.warn.hl { stroke: var(--i-consistency); }
@@ -492,7 +492,7 @@ button.focus-op:hover { border-color: currentColor; }
 .qex-i { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .qex-i .btn { margin-left: auto; }
 @media (max-width: 980px) { .fb-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fb-main { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---------- linker helper (in development) ---------- */
+/* ---------- Linker (in development) ---------- */
 .nav-dev { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 5px; color: var(--i-warning); border: 1px solid color-mix(in srgb, var(--i-warning) 45%, transparent); }
 .tag.dev { vertical-align: middle; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: color-mix(in srgb, var(--medium) 20%, var(--surface)); color: color-mix(in srgb, var(--i-warning) 70%, var(--text)); }
 .view.lk-view { max-width: 1900px; }
@@ -535,7 +535,7 @@ button.focus-op:hover { border-color: currentColor; }
   .lk-half { flex-direction: column; align-items: stretch; } .lk-half-left { flex-direction: column-reverse; }
   .lk-col, .lk-half.has-det .lk-col, .lk-det-host { flex: none; min-width: 0; } .lk-det { position: static; max-height: none; }
 }
-/* linker helper: column filter (Connections pieces in a narrow column), MiniLisa row, ranked results, MiniLisa card */
+/* Linker: column filter (Connections pieces in a narrow column), MiniLisa row, ranked results, MiniLisa card */
 .lk-ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .lk-ctl:empty { display: none; }
 .lk-tools { display: flex; gap: 6px; flex-wrap: wrap; } .lk-ctl .qmini { height: 30px; }
 .lk-ctl .focusbar { flex-wrap: wrap; padding: 6px 8px; } .lk-ctl .focusbar .ctl-l { display: none; } .lk-ctl .focus-tools { margin-left: auto; padding-left: 6px; }
@@ -1838,7 +1838,7 @@ const state = {
        dom: Dominance — null = off, else the dominant column (the crown) from which the search is evaluated */
     flow: { cols: ['threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, pending: [], hideNR: true, hideNRFlash: false, libOpen: false, dom: null },
     issues: { cats: new Set(), q: '', by: 'type' },
-    /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
+    /* Linker (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
        type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
     linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
       flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
@@ -1862,7 +1862,7 @@ function objLabel(o) { return o.type === 'component' ? o.name : o.id; }
 function rmiText(m) { return m.text || (m.base ? '(no text in “Mitigation item”)' : 'Unknown RMI ID — not in “' + ((M && M.sheetNames.rmi) || 'Risk mitigations individual') + '”'); }
 /** One mitigation item in a list: RMI ID + text, opens the item. */
 function itemButton(m) { const open = opener(); return h('button.item-text', { type: 'button', tip: m.id + ' — open this mitigation item', onclick: () => open(m) }, h('span.item-id', m.id), rmiText(m)); }
-/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker helper
+/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker
    renders its two detail windows with its own opener (withOpener), so links inside a window stay in that window.
    chip / itemButton / riskRow take the opener when they are created. */
 let objOpener = null;
@@ -2230,12 +2230,19 @@ function renderDrawer(focus) {
   if (focus === 'issues') { const sec = [...panel.querySelectorAll('.sec-t')].find((x) => x.textContent === 'Issues'); if (sec) sec.scrollIntoView({ block: 'start' }); }
 }
 
-/* ---- tooltip (text only) ------------------------------------------------------------------ */
+/* ---- tooltip (text only): the black explanation box ---------------------------------------------------- */
+/* Shown only after the mouse rests on an element with data-tip for TIP_DELAY ms (or at once when it gets the keyboard
+   focus). Never on the objects of the Connections columns and of the Linker lists (.fnode, .lk-row): there it covered
+   the neighbouring objects; their details open with a click. */
+const TIP_DELAY = 500, TIP_NONE = '.fnode, .lk-row';
 function initTooltip() {
   const tip = h('div.tooltip', { role: 'tooltip' });
   document.body.append(tip);
-  let cur = null;
+  let cur = null, pend = null, timer = null; // cur: shown for it; pend: waiting for it
+  const target = (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); return el && !el.closest(TIP_NONE) ? el : null; };
   const show = (el) => {
+    clearTimeout(timer); timer = null; pend = null;
+    if (!el.isConnected || !el.dataset.tip) return;
     cur = el;
     tip.textContent = el.dataset.tip;
     tip.classList.add('on');
@@ -2245,9 +2252,14 @@ function initTooltip() {
     x = Math.max(6, Math.min(x, window.innerWidth - tr.width - 6));
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   };
-  const hide = () => { cur = null; tip.classList.remove('on'); };
-  document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el !== cur) show(el); else if (!el && cur) hide(); });
-  document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el); });
+  const hide = () => { clearTimeout(timer); timer = null; pend = null; cur = null; tip.classList.remove('on'); };
+  document.addEventListener('mouseover', (e) => {
+    const el = target(e);
+    if (el && (el === cur || el === pend)) return; // still on the same element
+    hide();
+    if (el) { pend = el; timer = setTimeout(() => show(el), TIP_DELAY); }
+  });
+  document.addEventListener('focusin', (e) => { const el = target(e); if (el && e.target.matches && e.target.matches(':focus-visible')) show(el); }); // keyboard only
   document.addEventListener('focusout', hide);
   document.addEventListener('mousedown', hide);
   document.addEventListener('scroll', hide, true);
@@ -2283,7 +2295,7 @@ function applyRiskFilter(risks, f) {
 }
 
 /* ---------------------------------------------------------------------------
- * 05l-lisa.js — MiniLisa search engine (used by the Linker helper columns).
+ * 05l-lisa.js — MiniLisa search engine (used by the Linker columns).
  * One index over every object of the workbook; the text of an object = its own attributes (the values of “Any
  * attribute”, never its links). Keyword search: BM25 (always). Meaning-based search: multilingual-e5-small vectors and
  * cosine similarity, once the models folder is loaded. Both lists are fused with Reciprocal Rank Fusion, at most
@@ -3927,7 +3939,7 @@ VIEWS.issues = function () {
  * download / load of the library as a JSON file. Logic: 05q-query.js.
  * `api` (from VIEWS.connections): setFocus(expr, {cols, refocus}), getFocus(), redraw(), controls(), baseRisks(), openSearch(),
  * dom() (the dominant column or null), evalFocus(ast) (the search evaluated as the view does, Dominance included).
- * The Linker helper columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
+ * The Linker columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
  * IDs, default “flow”), type() (the only object type of the column: the filter builder skips the object step, suggestions
  * and the library offer only that type), check(ast) (message when the search uses another type), usable(entry),
  * countText(result), help: false, showLib().
@@ -4189,7 +4201,7 @@ function flowLibrary(ui, api) {
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
       searches.length ? searches.map(sRow) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
-/** Every search shown in the app (Connections and the two Linker helper columns), to rename or drop a library entry in all of them. */
+/** Every search shown in the app (Connections and the two Linker columns), to rename or drop a library entry in all of them. */
 function searchFocuses() {
   const lk = state.ui.linker.flt;
   return [{ get: () => state.ui.flow.focus, set: (x) => { state.ui.flow.focus = x || null; } }]
@@ -4210,7 +4222,7 @@ function libDelete(it, api) {
   if (users.length) { toast('@' + it.name + ' is used by ' + users.map((x) => '@' + x.name).join(', ') + '. Edit or delete ' + (users.length > 1 ? 'those searches' : 'that search') + ' first.', 'error'); return; }
   confirmDialog('Delete @' + it.name + '?', it.kind === 'filter' ? filterDesc(it) : it.expr, 'Delete', () => {
     searchLib.items = searchLib.items.filter((x) => x !== it); searchLib.dirty = true;
-    let inFocus = false; // drop it from every search that is shown (Connections and the Linker helper columns)
+    let inFocus = false; // drop it from every search that is shown (Connections and the Linker columns)
     for (const f of searchFocuses()) { const cur = f.get(), f2 = exprDropRef(cur, it.name); if (exprToText(f2) !== exprToText(cur)) { f.set(f2); inFocus = true; } }
     api.redraw();
     toast('Deleted @' + it.name + (inFocus ? ' and removed it from the searches that used it.' : '.'));
@@ -4276,7 +4288,7 @@ function qSnippet(o, fd, rx) {
   return truncate(objTitle(o) || fieldValues(o, fd)[0] || '', 120);
 }
 function filterDialog(prev, api) {
-  /* a Linker helper column fixes the object type: the builder starts at the attribute card of that type */
+  /* a Linker column fixes the object type: the builder starts at the attribute card of that type */
   const fixed = api && api.type ? api.type() : null;
   const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: fixed, field: null, op: 'contains', text: '', whole: false };
   let name = prev ? prev.name : '', named = !!prev;
@@ -4438,7 +4450,7 @@ function searchHelp(api) {
 }
 
 /* ---------------------------------------------------------------------------
- * 07l-linker.js — Linker helper (IN DEVELOPMENT). Two columns of objects side by
+ * 07l-linker.js — Linker (IN DEVELOPMENT). Two columns of objects side by
  * side, the object type of each chosen by the user. An object opened from the
  * left column shows its details in a window on the LEFT, one from the right
  * column in a window on the RIGHT, so two details are open at the same time
@@ -4761,7 +4773,7 @@ VIEWS.linker = function () {
     fill(nrSlot, nrToggle(ui, 'hideNR', plural(nrR, 'risk') + ', ' + plural(nrT, 'threat') + ' hidden', () => { drawNR(); for (const s2 of SIDES) drawRows(s2); }));
   };
   drawNR();
-  const head = viewHead(['Linker helper ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
+  const head = viewHead(['Linker ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
     'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.', nrSlot);
   const view = h('div.view.lk-view', head, banner, lisaCard, bar, libHost, h('div.lk-main', half('L'), half('R')));
   lisaIndex(); drawLisa();
@@ -4932,7 +4944,7 @@ VIEWS.workspaces = function () {
           h('button.btn.primary', { type: 'button', id: 'ws-save', disabled: !cur.workbook, tip: cur.workbook ? 'Save the ' + wsWhat(cur) + ' as a new workspace' : 'Open the workbook with “Open…” first', onclick: () => wsSaveNew(draw) }, icon('plus', 13), 'Save as new workspace…'),
           curRec ? h('button.btn', { type: 'button', id: 'ws-update-cur', disabled: !cur.workbook, onclick: () => wsUpdate(curRec, draw) }, 'Update “' + curRec.name + '”') : null)),
       h('h2.list-title', 'Saved workspaces ', h('span.count', list.length)),
-      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker helper), then click “Save as new workspace…”.'));
+      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker), then click “Save as new workspace…”.'));
   };
   draw();
   return h('div.view', head, body);
@@ -5009,7 +5021,7 @@ const README_TEXT = ['Risk Explorer save data', '=======================', '',
   'rights. Do not share, upload or publish it separately.', '',
   'Contents:',
   '  <workbook>.<date>_<time>-<ms>.rre-index.json',
-  '      The search index of the MiniLisa search (Linker helper) for that workbook: one vector per object (risk,',
+  '      The search index of the MiniLisa search (Linker) for that workbook: one vector per object (risk,',
   '      mitigation item, group, threat, assumption, component), the object IDs, a hash of each object\'s text, and the',
   '      SHA-256 of the workbook and of the search model it was made from. Only the newest one of each workbook is kept;',
   '      the tool replaces it when the workbook changes. Deleting it is safe: it is computed again.',
@@ -5975,7 +5987,7 @@ const NAV = [
   { key: 'assumptions', label: 'Assumptions', icon: 'assumption', count: () => M.assumptions.length },
   { key: 'components', label: 'Components', icon: 'component', count: () => M.components.length },
   { key: 'connections', label: 'Connections', icon: 'flow' },
-  { key: 'linker', label: 'Linker helper', icon: 'link', dev: true },
+  { key: 'linker', label: 'Linker', icon: 'link', dev: true },
   { key: 'workspaces', label: 'Workspaces', icon: 'workspace' },
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'issues', label: 'Errors & warnings', icon: 'issues', count: () => M.issues.length },

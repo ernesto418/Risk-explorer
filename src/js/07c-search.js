@@ -7,7 +7,7 @@
  * download / load of the library as a JSON file. Logic: 05q-query.js.
  * `api` (from VIEWS.connections): setFocus(expr, {cols, refocus}), getFocus(), redraw(), controls(), baseRisks(), openSearch(),
  * dom() (the dominant column or null), evalFocus(ast) (the search evaluated as the view does, Dominance included).
- * The Linker helper columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
+ * The Linker columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
  * IDs, default “flow”), type() (the only object type of the column: the filter builder skips the object step, suggestions
  * and the library offer only that type), check(ast) (message when the search uses another type), usable(entry),
  * countText(result), help: false, showLib().
@@ -269,7 +269,7 @@ function flowLibrary(ui, api) {
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
       searches.length ? searches.map(sRow) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
-/** Every search shown in the app (Connections and the two Linker helper columns), to rename or drop a library entry in all of them. */
+/** Every search shown in the app (Connections and the two Linker columns), to rename or drop a library entry in all of them. */
 function searchFocuses() {
   const lk = state.ui.linker.flt;
   return [{ get: () => state.ui.flow.focus, set: (x) => { state.ui.flow.focus = x || null; } }]
@@ -290,7 +290,7 @@ function libDelete(it, api) {
   if (users.length) { toast('@' + it.name + ' is used by ' + users.map((x) => '@' + x.name).join(', ') + '. Edit or delete ' + (users.length > 1 ? 'those searches' : 'that search') + ' first.', 'error'); return; }
   confirmDialog('Delete @' + it.name + '?', it.kind === 'filter' ? filterDesc(it) : it.expr, 'Delete', () => {
     searchLib.items = searchLib.items.filter((x) => x !== it); searchLib.dirty = true;
-    let inFocus = false; // drop it from every search that is shown (Connections and the Linker helper columns)
+    let inFocus = false; // drop it from every search that is shown (Connections and the Linker columns)
     for (const f of searchFocuses()) { const cur = f.get(), f2 = exprDropRef(cur, it.name); if (exprToText(f2) !== exprToText(cur)) { f.set(f2); inFocus = true; } }
     api.redraw();
     toast('Deleted @' + it.name + (inFocus ? ' and removed it from the searches that used it.' : '.'));
@@ -356,7 +356,7 @@ function qSnippet(o, fd, rx) {
   return truncate(objTitle(o) || fieldValues(o, fd)[0] || '', 120);
 }
 function filterDialog(prev, api) {
-  /* a Linker helper column fixes the object type: the builder starts at the attribute card of that type */
+  /* a Linker column fixes the object type: the builder starts at the attribute card of that type */
   const fixed = api && api.type ? api.type() : null;
   const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: fixed, field: null, op: 'contains', text: '', whole: false };
   let name = prev ? prev.name : '', named = !!prev;

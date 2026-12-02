@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
- * 05l-lisa.js — MiniLisa search engine (used by the Linker helper columns).
+ * 05l-lisa.js — MiniLisa search engine (used by the Linker columns).
  * One index over every object of the workbook; the text of an object = its own attributes (the values of “Any
  * attribute”, never its links). Keyword search: BM25 (always). Meaning-based search: multilingual-e5-small vectors and
  * cosine similarity, once the models folder is loaded. Both lists are fused with Reciprocal Rank Fusion, at most

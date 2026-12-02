@@ -160,7 +160,7 @@ VIEWS.workspaces = function () {
           h('button.btn.primary', { type: 'button', id: 'ws-save', disabled: !cur.workbook, tip: cur.workbook ? 'Save the ' + wsWhat(cur) + ' as a new workspace' : 'Open the workbook with “Open…” first', onclick: () => wsSaveNew(draw) }, icon('plus', 13), 'Save as new workspace…'),
           curRec ? h('button.btn', { type: 'button', id: 'ws-update-cur', disabled: !cur.workbook, onclick: () => wsUpdate(curRec, draw) }, 'Update “' + curRec.name + '”') : null)),
       h('h2.list-title', 'Saved workspaces ', h('span.count', list.length)),
-      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker helper), then click “Save as new workspace…”.'));
+      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker), then click “Save as new workspace…”.'));
   };
   draw();
   return h('div.view', head, body);

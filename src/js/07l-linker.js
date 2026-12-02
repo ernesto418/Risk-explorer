@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
- * 07l-linker.js — Linker helper (IN DEVELOPMENT). Two columns of objects side by
+ * 07l-linker.js — Linker (IN DEVELOPMENT). Two columns of objects side by
  * side, the object type of each chosen by the user. An object opened from the
  * left column shows its details in a window on the LEFT, one from the right
  * column in a window on the RIGHT, so two details are open at the same time
@@ -322,7 +322,7 @@ VIEWS.linker = function () {
     fill(nrSlot, nrToggle(ui, 'hideNR', plural(nrR, 'risk') + ', ' + plural(nrT, 'threat') + ' hidden', () => { drawNR(); for (const s2 of SIDES) drawRows(s2); }));
   };
   drawNR();
-  const head = viewHead(['Linker helper ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
+  const head = viewHead(['Linker ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
     'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.', nrSlot);
   const view = h('div.view.lk-view', head, banner, lisaCard, bar, libHost, h('div.lk-main', half('L'), half('R')));
   lisaIndex(); drawLisa();
