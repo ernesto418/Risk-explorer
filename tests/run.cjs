@@ -555,6 +555,14 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     eq(await page.evaluate((mid) => [[...document.querySelectorAll('#lk-rows-L .lk-row.hl .lk-row-id')].map((e) => e.textContent).sort(), window.__rre.state().M.rmis.find((x) => x.id === mid).risks.filter((r) => !r.notRelevant).map((r) => r.id).sort()], P.m).then(([a, b]) => a.join() === b.join()), true, 'the risks using the right item are highlighted in the left list');
     const box = async (id) => page.locator(id + ' .lk-det').boundingBox(), bl = await box('#lk-det-L'), br = await box('#lk-det-R'), cl = await page.locator('#lk-rows-L').boundingBox(), cr = await page.locator('#lk-rows-R').boundingBox();
     assert(bl.x + bl.width <= cl.x && cl.x + cl.width <= cr.x && cr.x + cr.width <= br.x, 'order on screen: left window, left list, right list, right window');
+    /* the windows follow the scroll of the lists: whole and just under the top bar while scrolling down (also at the end), back in place when scrolled up */
+    const scrollTo = (y) => page.evaluate((y) => { const m = document.querySelector('main'); m.scrollTop = y === 'end' ? m.scrollHeight : y; }, y);
+    const wins = () => page.evaluate(() => { const m = document.querySelector('main').getBoundingClientRect(), r = (s) => document.querySelector(s).getBoundingClientRect();
+      return ['#lk-det-L .lk-det', '#lk-det-R .lk-det'].map((s) => [Math.round(r(s).top - m.top), r(s).bottom <= m.bottom]).concat([[Math.round(r('.lk-main').top - m.top), r('.lk-main').bottom > m.bottom]]); });
+    const w0 = await wins(); assert(w0[2][0] > 100 && w0[2][1], 'the lists start below the panels and are longer than the screen: ' + JSON.stringify(w0));
+    await scrollTo(w0[2][0] + 300); await page.waitForTimeout(100); eq((await wins()).slice(0, 2), [[8, true], [8, true]], 'scrolled down: both windows whole, 8 px under the top bar');
+    await scrollTo('end'); await page.waitForTimeout(100); eq((await wins()).slice(0, 2), [[8, true], [8, true]], 'scrolled to the end of the lists: both windows still whole at the top');
+    await scrollTo(0); await page.waitForTimeout(100); eq((await wins()).map((x) => x[0]), [w0[0][0], w0[1][0], w0[2][0]], 'scrolled back up: the windows are back at the top of the lists');
     const rel = await page.textContent('#lk-rel'); assert(rel.includes('Linked in the workbook') && rel.includes(P.r + ' lists ' + P.m) && rel.includes('line ' + P.line), 'link status: ' + rel);
     await page.click('#lk-det-L .chip.t-threat'); await page.waitForTimeout(200);
     eq([await page.textContent('#lk-det-L .dr-id'), await page.textContent('#lk-det-R .dr-id'), await page.locator('#drawer .drawer').count()], [P.threat, P.m, 0], 'a link inside the left window opens in the left window');

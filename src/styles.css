@@ -503,14 +503,17 @@ button.focus-op:hover { border-color: currentColor; }
 .lk-row-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); } .lk-row .pill { height: 18px; min-width: 24px; font-size: 11px; } .lk-row .tag.nr { height: 18px; font-size: 11px; }
 .lk-row.nr .lk-row-t { color: var(--muted); } /* hover, .hl and .on: the rules of .fnode (connections) */
 .lk-none { padding: 8px 2px; }
-.lk-det-host { flex: none; min-width: 0; max-width: 60vw; } .lk-det-host:empty { display: none; }
+/* the host stretches to the height of the lists, so the sticky window inside follows the scroll over the whole list */
+.lk-det-host { flex: none; align-self: stretch; min-width: 0; max-width: 60vw; } .lk-det-host:empty { display: none; }
 .lk-resize { flex: none; align-self: stretch; width: 10px; margin: 0 -3px; cursor: col-resize; position: relative; border-radius: 5px; touch-action: none; }
 .lk-resize[hidden] { display: none; }
 .lk-resize::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; border-radius: 2px; background: var(--border); }
 .lk-resize:hover::after, .lk-resize.drag::after, .lk-resize:focus-visible::after { background: var(--accent); width: 3px; }
 .lk-lisa-mini { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-2); } .lk-lisa-mini .ico { color: var(--accent); }
 .lk-set-link { color: var(--accent); text-decoration: underline; margin-left: 4px; }
-.lk-det { position: sticky; top: 8px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; overflow: hidden; }
+/* sticky under the top bar; at most 100vh − top bar (54) − top (8) − bottom padding of the view (60), so the whole window
+   still fits when the lists are scrolled to their end */
+.lk-det { position: sticky; top: 8px; max-height: calc(100vh - 122px); display: flex; flex-direction: column; overflow: hidden; }
 .lk-det .dr-body { padding: 4px 16px 22px; overflow-x: hidden; overflow-wrap: anywhere; }
 /* the detail renderers are made for the 600 px side panel: narrower label column, shrinking chips and risk rows */
 .lk-det .fields { grid-template-columns: minmax(84px, 128px) minmax(0, 1fr); gap: 8px 10px; }

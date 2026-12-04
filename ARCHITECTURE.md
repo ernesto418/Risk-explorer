@@ -370,7 +370,11 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    column, compact (`api.compact`: the note in a tooltip, lists of at most 168 px that scroll), one at a time; then the
    link bar; then `[left details | handle | left list | right list | handle | right details]` (`.lk-main`). The
    handles (`.lk-resize`, role separator) set the width of their details window by dragging or with ← → (24 px),
-   260–980 px, kept in `ui.detW` while the tab is open; hidden without a window. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
+   260–980 px, kept in `ui.detW` while the tab is open; hidden without a window. The windows follow the scroll of the
+   lists (CSS only): `.lk-det` is `position: sticky; top: 8px` inside `.lk-det-host`, which stretches to the height of
+   `.lk-main` (`align-self: stretch`; without it the host is as tall as the window and sticky never moves), and its
+   `max-height` (100vh − top bar 54 − 8 − bottom padding of the view 60 = `calc(100vh - 122px)`) keeps it whole even at
+   the end of the lists; under 1000 px it is static. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
    the objects of that type (removed items excluded, not-relevant risks marked), found in two optional steps:
    **1. filter** — a search of the column’s own type, made of the Connections pieces (`flowSearchMini`, `flowSearchRow`,
    `flowFocusBar`, `flowLibrary`, `filterDialog`) with the column’s own `ui` (`flt[side]`) and an `api` (IDs `lk-L-…` /

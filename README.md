@@ -147,7 +147,8 @@ At the top, one **panel per column**, side by side over the full width: the obje
 folds it to one line that shows what is applied (the filter keeps working); the *Filters* library opens inside the
 panel of its column, compact (short lists that scroll). Below: the link bar, then the two lists with a details window
 on each side. **Drag the inner edge of a details window** (or focus it and use ← →) to make it wider or narrower
-(260–980 px, kept while the tab is open). An object opened from the left column shows its details in a
+(260–980 px, kept while the tab is open). The details windows follow the scroll: while you scroll down a long list they
+stay whole at the top of the screen, and go back above the lists when you scroll up. An object opened from the left column shows its details in a
 window on the **left**, one from the right column in a window on the **right**, so two details are open at the same
 time; links inside a window (threat, items, risks…) open in the same window, with a back button. As in Connections, the
 object open in a window is outlined in its list, and the objects of the other list that are linked to it are
