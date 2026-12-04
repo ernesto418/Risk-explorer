@@ -10,6 +10,7 @@ const TYPES = {
   risk: { label: 'Risk', plural: 'Risks', icon: 'risk' },
   rmi: { label: 'Mitigation item', plural: 'Mitigation items', icon: 'rmi' },
   group: { label: 'Mitigation group', plural: 'Mitigation groups', icon: 'group' },
+  req: { label: 'Requirement', plural: 'Requirements', icon: 'req' }, // from the requirements workbook (04r-reqs.js)
 };
 
 let M = null; // current model
@@ -27,7 +28,7 @@ const state = {
        dom: Dominance — null = off, else the dominant column (the crown) from which the search is evaluated */
     flow: { cols: ['threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, pending: [], hideNR: true, hideNRFlash: false, libOpen: false, dom: null },
     issues: { cats: new Set(), q: '', by: 'type' },
-    /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
+    /* Linker (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
        type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
     linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
       flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
@@ -42,6 +43,7 @@ function objTitle(o) {
     case 'rmi': return rmiText(o);
     case 'group': return o.name;
     case 'assumption': return o.title;
+    case 'req': return o.title;
     default: return '';
   }
 }
@@ -50,7 +52,7 @@ function objLabel(o) { return o.type === 'component' ? o.name : o.id; }
 function rmiText(m) { return m.text || (m.base ? '(no text in “Mitigation item”)' : 'Unknown RMI ID — not in “' + ((M && M.sheetNames.rmi) || 'Risk mitigations individual') + '”'); }
 /** One mitigation item in a list: RMI ID + text, opens the item. */
 function itemButton(m) { const open = opener(); return h('button.item-text', { type: 'button', tip: m.id + ' — open this mitigation item', onclick: () => open(m) }, h('span.item-id', m.id), rmiText(m)); }
-/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker helper
+/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker
    renders its two detail windows with its own opener (withOpener), so links inside a window stay in that window.
    chip / itemButton / riskRow take the opener when they are created. */
 let objOpener = null;
@@ -145,7 +147,7 @@ function section(title, content, opts) {
   return h('details.sec', { open: opts.open !== false }, h('summary', icon('chevron', 12), h('span.sec-t', title), opts.count != null ? h('span.count', opts.count) : null, opts.note ? h('span.sec-note', opts.note) : null), h('div.sec-b', content));
 }
 function field(label, value) { return h('div.field', h('div.field-l', label), h('div.field-v', value == null || value === '' || (Array.isArray(value) && !value.length) ? dash() : value)); }
-function sourceLine(o) { return o.sheet ? h('div.source', icon('file', 12), 'Workbook: “' + o.sheet + '”, row ' + (o.row + 1)) : null; }
+function sourceLine(o) { return o.sheet ? h('div.source', icon('file', 12), (o.book ? 'Requirements workbook “' + o.book + '”, sheet “' + o.sheet + '”' : 'Workbook: “' + o.sheet + '”') + ', row ' + (o.row + 1)) : null; }
 function validityBadge(v) {
   if (!v) return dash();
   const yes = /^(yes|y|valid|true|x|ok|✓|applicable)\b/i.test(v), no = /^(no|n|invalid|not valid|false|not applicable|n\/a)\b/i.test(v);
@@ -204,7 +206,7 @@ function issueRow(it, withObj) {
       it.excerpt ? h('code.excerpt', it.excerpt) : null,
       it.hint ? h('div.issue-hint', it.hint) : null,
       h('div.issue-meta',
-        it.sheet ? h('span.loc', { tip: 'Where to fix it in Excel' }, icon('file', 11), '“' + it.sheet + '”' + (it.cell ? ' · ' + (/^row/.test(it.cell) ? it.cell : 'cell ' + it.cell) : '') + (it.line ? ' · line ' + it.line : '')) : null,
+        it.sheet ? h('span.loc', { tip: 'Where to fix it in Excel' }, icon('file', 11), (it.book ? it.book + ' · ' : '') + '“' + it.sheet + '”' + (it.cell ? ' · ' + (/^row/.test(it.cell) ? it.cell : 'cell ' + it.cell) : '') + (it.line ? ' · line ' + it.line : '')) : null,
         withObj ? it.refs.filter((o) => o.type).slice(0, 4).map((o) => chip(o)) : null)));
 }
 function issuesSection(o) {
@@ -349,6 +351,20 @@ const DETAIL = {
       section('Linked risks', riskList(a.risks), { count: a.risks.length, note: 'derived from “Related assumptions” in the risk analysis' }),
       issuesSection(a), sourceLine(a));
   },
+  req(q, ctx) {
+    const v = (x) => (x ? h('span.text', x) : null);
+    return h('div.detail',
+      ctx.inline ? null : h('p.lead', q.title || h('span.muted', 'No title')),
+      q.description ? h('p.text', q.description) : null,
+      h('div.fields',
+        field('Main category', v(q.mainCategory)), field('Sub-category', v(q.subCategory)), field('Group', v(q.reqGroup)),
+        field('Implementation priority (mil.)', v(q.prioMil)), field('Implementation priority (civ.)', v(q.prioCiv))),
+      section('Origin', h('div.fields',
+        field('Requirement standard origin', v(q.stdOrigin)), field('Requirement standard origin ID', v(q.stdOriginId)),
+        field('Requirement origin priority', v(q.originPriority)), field('Requirement origin modal verb', v(q.modalVerb)))),
+      section('Mitigation items', q.rmis.length ? h('div', q.rmis.map((m) => itemButton(m))) : h('div.muted.small', 'Not linked yet: the requirements workbook has no links to mitigation items (they will be linked n:n).'), { count: q.rmis.length }),
+      issuesSection(q), sourceLine(q));
+  },
   component(c) {
     const threats = uniq(c.risks.map((r) => r.threat).filter(Boolean)).sort((a, b) => (a.num || 0) - (b.num || 0));
     const groups = uniq(c.risks.flatMap((r) => r.groups));
@@ -404,12 +420,19 @@ function renderDrawer(focus) {
   if (focus === 'issues') { const sec = [...panel.querySelectorAll('.sec-t')].find((x) => x.textContent === 'Issues'); if (sec) sec.scrollIntoView({ block: 'start' }); }
 }
 
-/* ---- tooltip (text only) ------------------------------------------------------------------ */
+/* ---- tooltip (text only): the black explanation box ---------------------------------------------------- */
+/* Shown only after the mouse rests on an element with data-tip for TIP_DELAY ms (or at once when it gets the keyboard
+   focus). Never on the objects of the Connections columns and of the Linker lists (.fnode, .lk-row): there it covered
+   the neighbouring objects; their details open with a click. */
+const TIP_DELAY = 500, TIP_NONE = '.fnode, .lk-row';
 function initTooltip() {
   const tip = h('div.tooltip', { role: 'tooltip' });
   document.body.append(tip);
-  let cur = null;
+  let cur = null, pend = null, timer = null; // cur: shown for it; pend: waiting for it
+  const target = (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); return el && !el.closest(TIP_NONE) ? el : null; };
   const show = (el) => {
+    clearTimeout(timer); timer = null; pend = null;
+    if (!el.isConnected || !el.dataset.tip) return;
     cur = el;
     tip.textContent = el.dataset.tip;
     tip.classList.add('on');
@@ -419,9 +442,14 @@ function initTooltip() {
     x = Math.max(6, Math.min(x, window.innerWidth - tr.width - 6));
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   };
-  const hide = () => { cur = null; tip.classList.remove('on'); };
-  document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el !== cur) show(el); else if (!el && cur) hide(); });
-  document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el); });
+  const hide = () => { clearTimeout(timer); timer = null; pend = null; cur = null; tip.classList.remove('on'); };
+  document.addEventListener('mouseover', (e) => {
+    const el = target(e);
+    if (el && (el === cur || el === pend)) return; // still on the same element
+    hide();
+    if (el) { pend = el; timer = setTimeout(() => show(el), TIP_DELAY); }
+  });
+  document.addEventListener('focusin', (e) => { const el = target(e); if (el && e.target.matches && e.target.matches(':focus-visible')) show(el); }); // keyboard only
   document.addEventListener('focusout', hide);
   document.addEventListener('mousedown', hide);
   document.addEventListener('scroll', hide, true);

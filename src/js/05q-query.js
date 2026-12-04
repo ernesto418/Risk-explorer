@@ -101,13 +101,13 @@ function exprRemap(n) {
 }
 
 /* ---- names: how objects are written in a search ------------------------------------------------ */
-const Q_TYPE_ALIAS = { component: 'component', comp: 'component', assumption: 'assumption', asm: 'assumption', threat: 'threat', risk: 'risk', rmi: 'rmi', item: 'rmi', group: 'group', rmg: 'group' };
+const Q_TYPE_ALIAS = { component: 'component', comp: 'component', assumption: 'assumption', asm: 'assumption', threat: 'threat', risk: 'risk', rmi: 'rmi', item: 'rmi', group: 'group', rmg: 'group', req: 'req', requirement: 'req' };
 let qNamesOf = null, qNamesMap = null;
 /** lower-case label (ID, or name of a component) -> objects; removed mitigation items are not searchable. */
 function qNames() {
   if (qNamesOf === M && qNamesMap) return qNamesMap;
   const idx = new Map();
-  for (const list of [M.components, M.assumptions, M.threats, M.risks, M.rmis, M.groups]) {
+  for (const list of [M.components, M.assumptions, M.threats, M.risks, M.rmis, M.groups, M.reqs]) {
     for (const o of list) { const k = objLabel(o).toLowerCase(); if (!k) continue; const l = idx.get(k); if (!l) idx.set(k, [o]); else if (!l.includes(o)) l.push(o); }
   }
   qNamesOf = M; qNamesMap = idx;
@@ -265,17 +265,28 @@ function qParse(text) {
 /**
  * Kept in memory while the tab is open (it survives reloading or opening another workbook). Nothing is stored in the
  * browser: “Download library” saves it as a JSON file and “Load library” reads one back (07c-search.js).
- * filter: {kind:'filter', name, type, field, op, text, whole}   search: {kind:'search', name, expr}
+ * filter: {kind:'filter', name, type, field, op, text, whole, values (list conditions)}   search: {kind:'search', name, expr}
  */
 const searchLib = { items: [], dirty: false };
 const LIB_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$/;
 function libGet(name) { const k = String(name).toLowerCase(); return searchLib.items.find((x) => x.name.toLowerCase() === k) || null; }
 
+/* pick: the value is chosen from a list (only for attributes with `choices`, e.g. the main category of a requirement) */
 const FILTER_OPS = [
+  { key: 'is', label: 'is one of', pick: true }, { key: 'isnot', label: 'is not one of', pick: true },
   { key: 'contains', label: 'contains', word: true }, { key: 'not', label: 'does not contain', word: true },
   { key: 'empty', label: 'is empty' }, { key: 'filled', label: 'is not empty' },
 ];
 const qOpNeedsWord = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).word;
+const qOpPicks = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).pick;
+/** The conditions an attribute offers: the list conditions only when it has choices. */
+const qOpsFor = (fd) => FILTER_OPS.filter((o) => !o.pick || !!(fd && fd.choices));
+/** Choices of a list attribute: the fixed list, then the other values found in the workbook (extra = not in the list). */
+function qChoices(list, found) {
+  const k = (v) => qNorm(v).trim(), known = new Set(list.map(k)), out = list.map((v) => ({ value: v, extra: false }));
+  for (const v of uniq(found.map((x) => str(x)).filter(Boolean))) if (!known.has(k(v))) { known.add(k(v)); out.push({ value: v, extra: true }); }
+  return out;
+}
 const qIdTitles = (list) => list.map((x) => objLabel(x) + (objTitle(x) ? ' ' + objTitle(x) : ''));
 const qIdx = (v) => (v == null ? '' : str(v) + ' (' + LEVEL_LABEL[levelOf(v)] + ')');
 const qEnum = (item, raw) => (item ? item.label : raw);
@@ -334,6 +345,17 @@ const FILTER_FIELDS = {
     { key: 'items', label: 'Mitigation items', rel: true, from: 'RMI IDs of its “RMI ID” cell and the texts of those items', get: (g) => qIdTitles(g.rmis) },
     { key: 'risks', label: 'Risks addressed', rel: true, from: 'Risks that use its items', get: (g) => qIdTitles(g.risks) },
   ],
+  /* requirements workbook (04r-reqs.js): the twelve columns of its sheets, and the part of the sheet name after the prefix */
+  req: [
+    { key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'description', label: 'Description' },
+    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”', choices: () => qChoices(REQ_MAIN_CATEGORIES, M.reqs.map((q) => q.mainCategory)) }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”', choices: () => qChoices(REQ_SUB_CATEGORIES, M.reqs.map((q) => q.subCategory)) },
+    { key: 'reqGroup', label: 'Group', from: 'Column “… Group”' },
+    { key: 'prioMil', label: 'Implementation priority (mil.)', from: 'Column “… Implementation Priority (mil.)”' }, { key: 'prioCiv', label: 'Implementation priority (civ.)', from: 'Column “… Implementation Priority (civ.)”' },
+    { key: 'stdOrigin', label: 'Requirement standard origin' }, { key: 'stdOriginId', label: 'Requirement standard origin ID' },
+    { key: 'originPriority', label: 'Requirement origin priority' }, { key: 'modalVerb', label: 'Requirement origin modal verb' },
+    { key: 'topic', label: 'Sheet', from: 'Name of its sheet after “HENSOLDT Secure SW req.”' },
+    { key: 'rmis', label: 'Mitigation items', rel: true, from: 'Mitigation items linked to it (none yet: the requirements workbook has no links)', get: (q) => qIdTitles(q.rmis) },
+  ],
 };
 const FILTER_ISSUE_FIELDS = [
   { key: 'errors', label: 'Errors', cat: 'consistency', from: 'Format and consistency errors found by the checks (title, message, cell text, check code)', get: (o) => qIssueTexts(o, ['format', 'consistency']) },
@@ -347,7 +369,7 @@ function fieldValues(o, f) {
   return (Array.isArray(v) ? v : [v]).map((x) => str(x)).filter(Boolean);
 }
 /** Objects a filter of this type can find (removed mitigation items are never searched). */
-function qPool(type) { return { component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups }[type] || []; }
+function qPool(type) { return { component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups, req: M.reqs }[type] || []; }
 const qNorm = (s) => String(s).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 const qEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Case-insensitive search of the word (or phrase); `whole` = not inside a longer word. */
@@ -362,6 +384,10 @@ function filterMatcher(f) {
   if (!fd) return () => false;
   if (f.op === 'empty') return (o) => !fieldValues(o, fd).length;
   if (f.op === 'filled') return (o) => fieldValues(o, fd).length > 0;
+  if (qOpPicks(f.op)) { /* the value equals one of the chosen ones (any case, spaces ignored at the ends) */
+    const set = new Set((f.values || []).map((v) => qNorm(v).trim())), is = (o) => fieldValues(o, fd).some((v) => set.has(qNorm(v).trim()));
+    return f.op === 'isnot' ? (o) => !is(o) : is;
+  }
   const rx = qWordRx(f);
   if (!rx) return () => f.op !== 'not';
   const hit = (o) => fieldValues(o, fd).some((v) => rx.test(qNorm(v)));
@@ -372,13 +398,13 @@ const qSets = new Map();
 /** The objects a content filter finds in the current workbook (cached per workbook and definition). */
 function filterSet(f) {
   if (qSetsOf !== M) { qSets.clear(); qSetsOf = M; }
-  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole]);
+  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole, f.values || null]);
   if (!qSets.has(key)) { const m = filterMatcher(f); qSets.set(key, new Set(qPool(f.type).filter(m))); }
   return qSets.get(key);
 }
 function filterDesc(f) {
   const fd = fieldDef(f.type, f.field), op = FILTER_OPS.find((o) => o.key === f.op);
-  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : '');
+  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : qOpPicks(f.op) ? ' ' + (f.values || []).map((v) => '“' + v + '”').join(', ') : '');
 }
 /** Every name a library item refers to (to block deleting a filter that a saved search still uses). */
 function libUsers(name) {
@@ -405,14 +431,15 @@ function exprDropRef(n, name) {
 }
 
 /* ---- evaluation ------------------------------------------------------------------------------------------- */
-const Q_DIMS = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group'];
-const qEmptyDims = () => ({ component: [], assumption: [], threat: [], risk: [], rmi: [], group: [] });
+const Q_DIMS = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group', 'req'];
+const qEmptyDims = () => ({ component: [], assumption: [], threat: [], risk: [], rmi: [], group: [], req: [] });
 /**
  * Anchors = everything the Connections view shows without a search: every visible risk (with what it links), plus the
  * objects no visible risk links — items no risk uses (with their groups), groups without items, components and
- * assumptions without visible risks. d[type] = the objects of that type the anchor links.
+ * assumptions and requirements without visible risks. d[type] = the objects of that type the anchor links.
+ * Requirements reach a risk through its mitigation items (rmi.reqs; the requirements workbook has no links yet).
  */
-const qRiskDims = (r) => ({ component: r.components, assumption: r.assumptions, threat: r.threat ? [r.threat] : [], risk: [r], rmi: uniq(r.items.map((o) => o.rmi)), group: r.groups });
+const qRiskDims = (r) => { const rmi = uniq(r.items.map((o) => o.rmi)); return { component: r.components, assumption: r.assumptions, threat: r.threat ? [r.threat] : [], risk: [r], rmi, group: r.groups, req: uniq(rmi.flatMap((m) => m.reqs || [])) }; };
 function flowAnchors(baseRisks) {
   const vis = new Set(baseRisks), out = [];
   for (const r of baseRisks) out.push({ r, d: qRiskDims(r) });
@@ -421,6 +448,7 @@ function flowAnchors(baseRisks) {
   for (const g of M.groups) if (!g.rmis.length) out.push({ o: g, d: { ...qEmptyDims(), group: [g] } });
   for (const c of M.components) if (alone(c)) out.push({ o: c, d: { ...qEmptyDims(), component: [c] } });
   for (const a of M.assumptions) if (alone(a)) out.push({ o: a, d: { ...qEmptyDims(), assumption: [a] } });
+  for (const q of M.reqs) if (alone(q)) out.push({ o: q, d: { ...qEmptyDims(), req: [q] } });
   return out;
 }
 /**
@@ -433,10 +461,10 @@ function flowAnchors(baseRisks) {
 function domAnchors(baseRisks, T) {
   if (T === 'risk') return baseRisks.map((r) => ({ r, o: r, rs: [r], d: qRiskDims(r) }));
   const vis = new Set(baseRisks), active = new Set(M.rmis), via = (rs, f) => uniq(rs.flatMap(f));
-  const list = T === 'threat' ? M.threats.filter((t) => !t.risks.length || t.risks.some((r) => vis.has(r))) : { component: M.components, assumption: M.assumptions, rmi: M.rmis, group: M.groups }[T];
+  const list = T === 'threat' ? M.threats.filter((t) => !t.risks.length || t.risks.some((r) => vis.has(r))) : { component: M.components, assumption: M.assumptions, rmi: M.rmis, group: M.groups, req: M.reqs }[T];
   return list.map((o) => {
     const rs = o.risks.filter((r) => vis.has(r));
-    const d = { component: via(rs, (r) => r.components), assumption: via(rs, (r) => r.assumptions), threat: via(rs, (r) => (r.threat ? [r.threat] : [])), risk: rs, rmi: via(rs, (r) => r.items.map((i) => i.rmi)), group: via(rs, (r) => r.groups) };
+    const d = { component: via(rs, (r) => r.components), assumption: via(rs, (r) => r.assumptions), threat: via(rs, (r) => (r.threat ? [r.threat] : [])), risk: rs, rmi: via(rs, (r) => r.items.map((i) => i.rmi)), group: via(rs, (r) => r.groups), req: via(rs, (r) => qRiskDims(r).req) };
     d[T] = [o];
     if (T === 'rmi') d.group = o.groups;
     if (T === 'group') d.rmi = o.rmis.filter((m) => active.has(m));
@@ -488,7 +516,7 @@ function qRestrict(d, conj) {
   const P = qPos(conj), keep = qKeep;
   const rmi = P.rmi ? keep(d.rmi, P.rmi) : P.group ? d.rmi.filter((m) => m.groups.some((g) => P.group.has(g))) : d.rmi;
   const group = P.group ? keep(d.group, P.group) : d.rmi.length ? uniq(rmi.flatMap((m) => m.groups)) : d.group;
-  return { component: keep(d.component, P.component), assumption: keep(d.assumption, P.assumption), threat: d.threat, risk: d.risk, rmi, group };
+  return { component: keep(d.component, P.component), assumption: keep(d.assumption, P.assumption), threat: d.threat, risk: d.risk, rmi, group, req: keep(d.req, P.req) };
 }
 /**
  * Dominance: what a dominant object (anchor a of type T) that satisfies one conjunction shows — one view per witness

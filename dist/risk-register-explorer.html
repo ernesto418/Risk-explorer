@@ -10,7 +10,7 @@
   'wasm-unsafe-eval' only lets that script compile WebAssembly: the engine of the
   MiniLisa search model, read from the models folder the user chooses.
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-B2rw4Z3O9tCnE+4m/W28ZaCRMcbLMXlw0meLL5RfmYI=' 'wasm-unsafe-eval'; style-src 'sha256-TQ1Z29zl08SSUZBt5UMTbNo+jkWrNkQohfzAYZP/4kc='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0yY6VYOu12gBW5h7CBK/BKXP13XXbNLF+Qy+TzpmcZI=' 'wasm-unsafe-eval'; style-src 'sha256-rV1cMQiFKVbaqGzWkEKrBvZsFAfVAsapy6suxIvxFAM='; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Risk Register Explorer</title>
@@ -25,7 +25,7 @@
   --text: #0b0b0b; --text-2: #52514e; --muted: #7d7b75; --border: rgba(11, 11, 11, .10); --border-2: rgba(11, 11, 11, .18);
   --accent: #2a78d6; --accent-soft: #cde2fb; --grid: #e1e0d9; --shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 4px 14px rgba(0, 0, 0, .04);
   --low: #0ca30c; --medium: #fab219; --high: #d03b3b;
-  --c-assumption: #6250d6; --c-threat: #e87ba4; --c-risk: #2a78d6; --c-rmi: #1baf7a; --c-group: #eb6834; --c-component: #898781;
+  --c-assumption: #6250d6; --c-threat: #e87ba4; --c-risk: #2a78d6; --c-rmi: #1baf7a; --c-group: #eb6834; --c-component: #898781; --c-req: #0f8a9e;
   --i-format: #6250d6; --i-consistency: #d03b3b; --i-warning: #c98500;
   --crown: #f5bd1f; --crown-line: #9a6f00;
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
@@ -36,7 +36,7 @@
   --bg: #0d0d0d; --surface: #1a1a19; --surface-2: #242422; --surface-3: #30302d;
   --text: #f0efec; --text-2: #c3c2b7; --muted: #918f88; --border: rgba(255, 255, 255, .10); --border-2: rgba(255, 255, 255, .2);
   --accent: #3987e5; --accent-soft: #184f95; --grid: #2c2c2a; --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 18px rgba(0, 0, 0, .3);
-  --c-assumption: #9085e9; --c-threat: #d55181; --c-risk: #3987e5; --c-rmi: #199e70; --c-group: #d95926; --c-component: #898781;
+  --c-assumption: #9085e9; --c-threat: #d55181; --c-risk: #3987e5; --c-rmi: #199e70; --c-group: #d95926; --c-component: #898781; --c-req: #2aa9bd;
   --i-format: #9085e9; --i-consistency: #e66767; --i-warning: #fab219;
   --crown: #fac938; --crown-line: #fac938;
 }
@@ -55,7 +55,7 @@ a { color: inherit; text-decoration: none; }
 
 /* colour hooks */
 .lvl-low { --lvl: var(--low); --lvl-ink: #fff; } .lvl-medium { --lvl: var(--medium); --lvl-ink: #0b0b0b; } .lvl-high { --lvl: var(--high); --lvl-ink: #fff; } .lvl-none { --lvl: var(--surface-3); --lvl-ink: var(--text-2); }
-.t-assumption { --tc: var(--c-assumption); } .t-threat { --tc: var(--c-threat); } .t-risk { --tc: var(--c-risk); } .t-rmi { --tc: var(--c-rmi); } .t-group { --tc: var(--c-group); } .t-component { --tc: var(--c-component); }
+.t-assumption { --tc: var(--c-assumption); } .t-threat { --tc: var(--c-threat); } .t-risk { --tc: var(--c-risk); } .t-rmi { --tc: var(--c-rmi); } .t-group { --tc: var(--c-group); } .t-component { --tc: var(--c-component); } .t-req { --tc: var(--c-req); }
 .cat-format { --ic: var(--i-format); } .cat-consistency { --ic: var(--i-consistency); } .cat-warning { --ic: var(--i-warning); }
 
 /* ---------- shell ---------- */
@@ -300,7 +300,7 @@ code.excerpt { display: block; font: 12px/1.45 var(--mono); background: var(--su
 .fnode .ico { color: var(--tc); } .fnode-id { font: 650 11.5px/1 var(--mono); white-space: nowrap; flex: none; } .t-component .fnode-id { font: 600 12.5px/1 var(--font); overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .fnode-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); } .fnode .pill { height: 18px; min-width: 24px; font-size: 11px; }
 .fnode-err { width: 7px; height: 7px; border-radius: 50%; background: var(--i-consistency); flex: none; }
-/* shared with the Linker helper lists: .hl = linked to the hovered (Connections) / open (Linker) object, .focus / .on = outline only */
+/* shared with the Linker lists: .hl = linked to the hovered (Connections) / open (Linker) object, .focus / .on = outline only */
 .fnode:hover, .fnode.hl, .lk-row:hover, .lk-row.hl { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 9%, var(--surface)); } .fnode.focus, .lk-row.on { box-shadow: 0 0 0 2px var(--tc); }
 .flow-wrap.hovering .fnode:not(.hl) { opacity: .3; }
 .edge { fill: none; stroke: var(--text-2); opacity: .22; } .edge.warn { stroke: var(--i-consistency); stroke-dasharray: 4 3; opacity: .7; } .edge.hl { opacity: .95; stroke: var(--text); } .edge.warn.hl { stroke: var(--i-consistency); }
@@ -492,14 +492,10 @@ button.focus-op:hover { border-color: currentColor; }
 .qex-i { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .qex-i .btn { margin-left: auto; }
 @media (max-width: 980px) { .fb-types { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fb-main { grid-template-columns: minmax(0, 1fr); } }
 
-/* ---------- linker helper (in development) ---------- */
+/* ---------- Linker (in development) ---------- */
 .nav-dev { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; padding: 1px 5px; border-radius: 5px; color: var(--i-warning); border: 1px solid color-mix(in srgb, var(--i-warning) 45%, transparent); }
 .tag.dev { vertical-align: middle; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: color-mix(in srgb, var(--medium) 20%, var(--surface)); color: color-mix(in srgb, var(--i-warning) 70%, var(--text)); }
 .view.lk-view { max-width: 1900px; }
-.lk-dev { display: flex; gap: 10px; align-items: flex-start; padding: 11px 14px; border-radius: 10px; font-size: 13px; color: var(--text-2);
-  background: color-mix(in srgb, var(--medium) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--i-warning) 40%, transparent); }
-.lk-dev > .ico { color: var(--i-warning); margin-top: 1px; } .lk-dev b { color: var(--text); } .lk-dev ul { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
-.lk-dev li::before { content: "· "; color: var(--muted); }
 .lk-bar { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
 .lk-bar-r { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .lk-arrow { color: var(--muted); display: inline-flex; }
 .lk-empty { padding: 3px 8px; border: 1px dashed var(--border-2); border-radius: 7px; }
@@ -507,19 +503,33 @@ button.focus-op:hover { border-color: currentColor; }
 .lk-rel { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; }
 .lk-rel.on > .ico { color: var(--low); } .lk-rel.off > .ico, .lk-rel > .ico { color: var(--muted); }
 .lk-msg { color: var(--text-2); } .lk-msg > .ico { color: var(--i-warning); }
-.lk-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.lk-half { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
-.lk-col { flex: 1 1 220px; min-width: 190px; display: flex; flex-direction: column; gap: 8px; }
-.lk-half.has-det .lk-col { flex: 0 1 230px; min-width: 180px; }
-.lk-col-h { display: flex; align-items: center; gap: 8px; } .lk-type { min-width: 0; } .lk-type select { max-width: 170px; min-width: 0; } .lk-col-h .count { white-space: nowrap; }
-.lk-filter { width: 100%; }
+/* layout: the two column panels (filter + MiniLisa) side by side over the full width, the link bar, then
+   [left details | handle | left list | right list | handle | right details] */
+.lk-find { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.lk-panel { padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; border-top: 3px solid var(--accent); }
+.lk-panel-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lk-panel-side { font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+.lk-fold .ico { transform: rotate(90deg); transition: transform .15s; } .lk-panel.folded .lk-fold .ico { transform: none; }
+.lk-panel-b { display: flex; flex-direction: column; gap: 8px; min-width: 0; } .lk-panel.folded .lk-panel-b { display: none; }
+.lk-sum { display: none; flex: 1; min-width: 0; gap: 10px; font-size: 12.5px; color: var(--text-2); }
+.lk-panel.folded .lk-sum { display: flex; } .lk-sum > span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lk-sum .ico { color: var(--accent); flex: none; }
+.lk-main { display: flex; gap: 8px; align-items: flex-start; }
+.lk-col { flex: 1 1 0; min-width: 200px; display: flex; flex-direction: column; gap: 6px; }
+.lk-col-h { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; padding: 0 2px; } .lk-col-t { display: inline-flex; align-items: center; gap: 6px; } .lk-col-t .ico { color: var(--accent); }
+.lk-type { min-width: 0; } .lk-type select { max-width: 190px; min-width: 0; }
 .lk-rows { display: flex; flex-direction: column; gap: 4px; }
 .lk-row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--tc); min-width: 0; font-size: 12.5px; text-align: left; }
 .lk-row .ico { color: var(--tc); } .lk-row-id { font: 650 11.5px/1 var(--mono); white-space: nowrap; flex: none; } .lk-row.t-component .lk-row-id { font: 600 12.5px/1 var(--font); flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .lk-row-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); } .lk-row .pill { height: 18px; min-width: 24px; font-size: 11px; } .lk-row .tag.nr { height: 18px; font-size: 11px; }
 .lk-row.nr .lk-row-t { color: var(--muted); } /* hover, .hl and .on: the rules of .fnode (connections) */
 .lk-none { padding: 8px 2px; }
-.lk-det-host { flex: 2 1 360px; min-width: 290px; } .lk-det-host:empty { display: none; }
+.lk-det-host { flex: none; min-width: 0; max-width: 60vw; } .lk-det-host:empty { display: none; }
+.lk-resize { flex: none; align-self: stretch; width: 10px; margin: 0 -3px; cursor: col-resize; position: relative; border-radius: 5px; touch-action: none; }
+.lk-resize[hidden] { display: none; }
+.lk-resize::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; border-radius: 2px; background: var(--border); }
+.lk-resize:hover::after, .lk-resize.drag::after, .lk-resize:focus-visible::after { background: var(--accent); width: 3px; }
+.lk-lisa-mini { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--text-2); } .lk-lisa-mini .ico { color: var(--accent); }
+.lk-set-link { color: var(--accent); text-decoration: underline; margin-left: 4px; }
 .lk-det { position: sticky; top: 8px; max-height: calc(100vh - 92px); display: flex; flex-direction: column; overflow: hidden; }
 .lk-det .dr-body { padding: 4px 16px 22px; overflow-x: hidden; overflow-wrap: anywhere; }
 /* the detail renderers are made for the 600 px side panel: narrower label column, shrinking chips and risk rows */
@@ -528,16 +538,13 @@ button.focus-op:hover { border-color: currentColor; }
 .lk-det .rrow { gap: 7px; padding: 7px 6px; } .lk-det .rrow-id { min-width: 0; } .lk-det .rrow-extra { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lk-det .rrow .pill-pair, .lk-det .rrow .ibadges { flex: none; }
 .lk-det-left { border-left: 3px solid var(--accent); } .lk-det-right { border-right: 3px solid var(--accent); }
-@media (max-width: 1250px) {
-  .lk-main { grid-template-columns: 1fr; }
+@media (max-width: 1000px) {
+  .lk-find { grid-template-columns: 1fr; } .lk-main { flex-wrap: wrap; } .lk-resize { display: none; }
+  .lk-det-host { width: 100% !important; max-width: none; } .lk-col { flex-basis: 260px; } .lk-det { position: static; max-height: none; }
 }
-@media (max-width: 760px) {
-  .lk-half { flex-direction: column; align-items: stretch; } .lk-half-left { flex-direction: column-reverse; }
-  .lk-col, .lk-half.has-det .lk-col, .lk-det-host { flex: none; min-width: 0; } .lk-det { position: static; max-height: none; }
-}
-/* linker helper: column filter (Connections pieces in a narrow column), MiniLisa row, ranked results, MiniLisa card */
+/* Linker: column filter (Connections pieces in a narrow column), MiniLisa row, ranked results, MiniLisa card */
 .lk-ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .lk-ctl:empty { display: none; }
-.lk-tools { display: flex; gap: 6px; flex-wrap: wrap; } .lk-ctl .qmini { height: 30px; }
+.lk-ctl-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .lk-ctl-top .qmini { flex: 1 1 220px; min-width: 0; height: 30px; }
 .lk-ctl .focusbar { flex-wrap: wrap; padding: 6px 8px; } .lk-ctl .focusbar .ctl-l { display: none; } .lk-ctl .focus-tools { margin-left: auto; padding-left: 6px; }
 .lk-ctl .qrow { flex-wrap: wrap; } .lk-ctl .qbox { flex: 1 1 100%; min-width: 0; } .lk-ctl .qstatus { flex-wrap: wrap; }
 .lk-lq { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; } .lk-lisa-q { flex: 1 1 170px; min-width: 0; } .lk-lisa-q .ico { color: var(--accent); }
@@ -568,6 +575,30 @@ button.focus-op:hover { border-color: currentColor; }
 .ws-body { display: flex; flex-direction: column; gap: 14px; }
 .lk-idx { border-top: 1px dashed var(--border); padding-top: 5px; } .lk-idx > .ico { color: var(--low); } .lk-idx .lk-err { display: inline-flex; align-items: center; gap: 4px; }
 code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
+
+/* requirements workbook (04r-reqs.js) */
+.req-chip { max-width: 240px; } .req-chip .ico { color: var(--c-req); }
+/* with two file chips in the top bar, the secondary text shrinks first and the file names stay readable */
+.filechip > * { min-width: 0; } .filechip .ico { flex: none; } .filechip .fname { flex-shrink: 1; min-width: 56px; }
+.filechip .muted { flex-shrink: 6; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1440px) { #req-open .tb-l, .req-chip .muted { display: none; } }
+.lk-noreq { padding: 8px 4px; } .lk-noreq p { display: flex; justify-content: center; margin-top: 8px; }
+.flow-noreq { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+/* content filter: list conditions (“is one of” / “is not one of”) */
+.fb-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; margin: 10px 0; }
+.fb-pick-i { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); text-align: left; }
+.fb-pick-i:hover { border-color: var(--border-2); } .fb-pick-i.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.fb-pick-l { flex: 1; min-width: 0; } .fb-pick-i .count { flex: none; }
+.fb-pick-i.on .nr-box { background: var(--accent); border-color: var(--accent); }
+/* the library in a Linker panel: one line of header, short scrolling lists */
+.lk-ctl .libp { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; box-shadow: none; background: var(--surface-2); }
+.libp.compact .libp-h h3 { font-size: 13.5px; } .libp.compact .libp-h { gap: 6px 8px; } .lib-info { color: var(--muted); display: inline-flex; }
+.libp.compact .libp-tools { margin-left: auto; } .libp.compact .lib-sec-h { padding: 0; }
+.lib-list { display: flex; flex-direction: column; gap: 5px; } .libp.compact .lib-list { max-height: 168px; overflow: auto; gap: 4px; padding-right: 2px; }
+.libp.compact .lib-row { padding: 3px 6px 3px 8px; gap: 7px; } .libp.compact .lib-desc { font-size: 12px; } .libp.compact .lib-empty { font-size: 12px; }
+/* ---------- Settings page (07t-settings.js) ---------- */
+.set-title { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-top: 6px; } .set-title .ico { color: var(--accent); }
+.set-view .ws-body > .note { display: flex; flex-wrap: nowrap; gap: 6px; align-items: flex-start; } .set-view .ws-body > .note .ico { flex: none; margin-top: 3px; }
 </style>
 </head>
 <body>
@@ -1196,8 +1227,8 @@ const rmiName = (m) => (/^rmi/i.test(m.id) ? m.id : 'RMI ' + m.id);
 function buildModel(wb, fileInfo) {
   const M = {
     file: fileInfo, sheetReport: [], sheetNames: {},
-    assumptions: [], threats: [], risks: [], rmis: [], groups: [], components: [], issues: [],
-    by: { assumption: new Map(), threat: new Map(), risk: new Map(), rmi: new Map(), group: new Map(), component: new Map() },
+    assumptions: [], threats: [], risks: [], rmis: [], groups: [], components: [], reqs: [], issues: [],
+    by: { assumption: new Map(), threat: new Map(), risk: new Map(), rmi: new Map(), group: new Map(), component: new Map(), req: new Map() }, // reqs: from the requirements workbook (attachReqs)
   };
   let seq = 0;
   function addIssue(code, msg, o) {
@@ -1313,7 +1344,7 @@ function buildModel(wb, fileInfo) {
   /* It is the only place that holds the text of an item. Risks and groups refer to items by RMI ID (column “RMI ID”,
      one ID per line); their text columns (“Risk treatment option”, “Content”) are formulas and are not read. */
   const rmiById = new Map(), rmiLoose = new Map(), rmiByText = new Map(), unknownById = new Map(), baseRmis = [];
-  const newRmi = (extra) => { const m = { type: 'rmi', id: '', key: '', text: '', base: false, occ: [], listed: [], groups: [], risks: [], issues: [], ...extra }; M.rmis.push(m); return m; };
+  const newRmi = (extra) => { const m = { type: 'rmi', id: '', key: '', text: '', base: false, occ: [], listed: [], groups: [], risks: [], reqs: [], issues: [], ...extra }; M.rmis.push(m); return m; }; // reqs: linked requirements (none yet, 04r-reqs.js)
   let X = null;
   if (rmiSheet) {
     const sh = rmiSheet.s, name = sh.name;
@@ -1698,6 +1729,116 @@ function buildModel(wb, fileInfo) {
 }
 
 /* ---------------------------------------------------------------------------
+ * 04r-reqs.js — the external REQUIREMENTS workbook (read only, optional, opened next to the risk workbook).
+ * Only the sheets whose name starts with “HENSOLDT Secure SW req.” are read; the sheet called exactly
+ * “HENSOLDT Secure SW req.” (nothing after the prefix) is ignored, like every other sheet. Each sheet has a table whose
+ * header row (normally row 3, starting in column B) is found by its column names: ID, “<word> Main Category”,
+ * “<word> Sub-category”, “<word> Group”, Title, Description, “<word> Implementation Priority (mil.)”,
+ * “<word> Implementation Priority (civ.)”, Requirement standard origin, Requirement standard origin ID, Requirement
+ * origin priority, Requirement origin modal verb — <word> is not known in advance and not needed to find the column.
+ * Every row with an ID, a title or a description is one requirement (object type 'req').
+ * Requirements will be linked n:n with mitigation items, but the workbook has no links yet: req.rmis / req.risks and
+ * rmi.reqs are empty. They survive reading the risk workbook again (attachReqs puts them into the current model).
+ * ------------------------------------------------------------------------- */
+
+ICONS.req = ['M5.6 1.8h4.8v2.4H5.6z', 'M5.6 3H3.2v11.2h9.6V3h-2.4', 'M5.5 8.7 7 10.2l3.1-3.3'];
+const REQ_PREFIX = 'HENSOLDT Secure SW req.';
+const reqSheetName = (n) => String(n || '').replace(/\s+/g, ' ').trim();
+/** Sheets read: the name starts with the prefix (any case) and has something after it. */
+const isReqSheet = (n) => { const s = reqSheetName(n).toLowerCase(), p = REQ_PREFIX.toLowerCase(); return s.startsWith(p) && s.length > p.length; };
+/* columns: header test on the normalised header text (lower case, single spaces), label for messages and the UI */
+const REQ_COLS = {
+  id: [/^id$/, 'ID'],
+  mainCategory: [/(^|\s)main[ -]?category$/, '… Main Category'],
+  subCategory: [/(^|\s)sub[ -]?category$/, '… Sub-category'],
+  reqGroup: [/(^|\s)group$/, '… Group'],
+  title: [/^title$/, 'Title'],
+  description: [/^description$/, 'Description'],
+  prioMil: [/(^|\s)implementation priority ?\( ?mil\.? ?\)$/, '… Implementation Priority (mil.)'],
+  prioCiv: [/(^|\s)implementation priority ?\( ?civ\.? ?\)$/, '… Implementation Priority (civ.)'],
+  stdOrigin: [/^requirement standard origin$/, 'Requirement standard origin'],
+  stdOriginId: [/^requirement standard origin id$/, 'Requirement standard origin ID'],
+  originPriority: [/^requirement origin priority$/, 'Requirement origin priority'],
+  modalVerb: [/^requirement origin modal verb$/, 'Requirement origin modal verb'],
+};
+/** The main categories and sub-categories of the requirements (owner, 2026-12), offered as choices by the content filters
+    of “Main category” / “Sub-category” (“is one of” / “is not one of”, 05q-query.js); values of the workbook outside these
+    lists are offered too, marked. */
+const REQ_MAIN_CATEGORIES = ['Prepare Organization', 'Protect the Software', 'Produce well-secured Software - Technical Architecture',
+  'Produce well-secured Software - DevSecOps', 'Respond to Vulnerabilities', 'Other topics'];
+const REQ_SUB_CATEGORIES = ['Authentication', 'Authorization', 'API and Webinterfaces', 'Cryptography', 'Data Protection', 'Software integrity',
+  'Web frontend security', 'Container', 'Error handling', 'WebRTC', 'Encoding and Sanitization', 'Secure Coding & Secure Architecture', 'Configuration',
+  'Logging', 'File handling', 'Session Management'];
+/** The requirements workbook currently open: file, browser handle (for workspaces / reload), SHA-256, model. */
+const RQ = { file: null, handle: null, hash: '', model: null };
+
+/** Reads the requirement sheets. Returns { file, reqs, by (key -> req), issues, sheetReport, found, read }. */
+function buildReqModel(wb, fileInfo) {
+  const R = { file: fileInfo, reqs: [], by: new Map(), issues: [], sheetReport: [], found: 0, read: 0 }; // found: requirement sheets, read: those with a header row
+  let seq = 0;
+  const addIssue = (code, msg, o) => {
+    o = o || {};
+    const def = ISSUE_TYPES[code];
+    const it = { n: ++seq, code, cat: def[0], title: def[1], msg, sheet: o.sheet || null, row: o.row == null ? null : o.row, col: o.col == null ? null : o.col,
+      line: null, excerpt: o.excerpt || null, hint: o.hint || null, refs: [], book: fileInfo.name };
+    it.cell = it.row != null ? (it.col != null ? colName(it.col) + (it.row + 1) : 'row ' + (it.row + 1)) : null;
+    for (const obj of (o.on || [])) if (obj && !obj.issues.includes(it)) { obj.issues.push(it); it.refs.push(obj); }
+    R.issues.push(it);
+    return it;
+  };
+  for (const sh of wb.sheets) {
+    const name = sh.name, rep = { name, role: null, rows: 0, headerRow: null, hidden: !!sh.hidden };
+    R.sheetReport.push(rep);
+    if (!isReqSheet(name)) { if (reqSheetName(name).toLowerCase() === REQ_PREFIX.toLowerCase()) rep.note = 'only the prefix: ignored'; continue; }
+    rep.role = 'Requirements'; R.found++;
+    const hd = findHeader(sh, [/^id$/, /^title$/, /^description$/]);
+    if (!hd) { rep.note = 'no header row: not read'; addIssue('F_STRUCT', 'Sheet “' + name + '”: no header row with the columns “ID”, “Title” and “Description” (expected in row 3, from column B). The sheet is not read.', { sheet: name }); continue; }
+    rep.headerRow = hd.row + 1; R.read++;
+    const C = {};
+    for (const k in REQ_COLS) {
+      const hit = hd.heads.find((x) => REQ_COLS[k][0].test(x.n));
+      C[k] = hit ? hit.c : null;
+      if (!hit) addIssue('F_STRUCT', 'Column “' + REQ_COLS[k][1] + '” not found in sheet “' + name + '” (header row ' + (hd.row + 1) + ').', { sheet: name, row: hd.row });
+    }
+    const topic = reqSheetName(name).slice(REQ_PREFIX.length).replace(/^[\s:.–—-]+/, '').trim();
+    const cell = (r, c) => (c == null ? '' : str(sh.rows[r] && sh.rows[r][c]));
+    for (let r = hd.row + 1; r < sh.rows.length; r++) {
+      const v = {};
+      for (const k in REQ_COLS) v[k] = cell(r, C[k]);
+      if (!v.id && !v.title && !v.description) continue; // not a requirement (empty row, or a row with other notes only)
+      rep.rows++;
+      const q = { type: 'req', ...v, id: v.id || '(' + (topic || 'sheet') + ', row ' + (r + 1) + ')', key: '', topic, sheet: name, row: r, seq: R.reqs.length, book: fileInfo.name, cols: C, rmis: [], risks: [], issues: [] };
+      q.key = q.id;
+      R.reqs.push(q);
+      const loc = { sheet: name, row: r };
+      if (!v.id) addIssue('F_MISSING_ID', 'Requirement row without an ID.', { ...loc, col: C.id, on: [q] });
+      else if (R.by.has(v.id)) { const o = R.by.get(v.id); addIssue('C_DUP_ID', 'Requirement ID “' + v.id + '” is used more than once (also in sheet “' + o.sheet + '”, row ' + (o.row + 1) + ').', { ...loc, col: C.id, on: [q, o] }); q.key = v.id + '#' + name + '!' + (r + 1); }
+      if (v.id && !R.by.has(v.id)) R.by.set(v.id, q);
+      if (!v.title) addIssue('W_MISSING', 'Requirement ' + q.id + ' has no title.', { ...loc, col: C.title, on: [q] });
+    }
+  }
+  for (const q of R.reqs) if (!R.by.has(q.key)) R.by.set(q.key, q); // duplicates under their unique key
+  if (!R.found) addIssue('F_STRUCT', 'No requirement sheet found. Expected sheets whose name starts with “' + REQ_PREFIX + '” (the sheet called exactly “' + REQ_PREFIX + '” is ignored).');
+  return R;
+}
+
+/** Requirements in the order of the workbook (sheet by sheet, row by row). */
+const reqOrder = (a, b) => a.seq - b.seq;
+/** Puts the open requirements into the current model (M.reqs, M.by.req, their findings in M.issues). No links yet. */
+function attachReqs() {
+  if (!M) return;
+  const R = RQ.model;
+  if (!M.ownIssues) M.ownIssues = M.issues;
+  M.reqs = R ? R.reqs : [];
+  M.by.req = R ? R.by : new Map();
+  if (R) R.issues.forEach((it, i) => { it.n = M.ownIssues.length + i + 1; }); // numbered after the risk workbook's findings
+  M.issues = R ? M.ownIssues.concat(R.issues) : M.ownIssues;
+  M.stats.cats = { format: 0, consistency: 0, warning: 0 };
+  for (const it of M.issues) M.stats.cats[it.cat]++;
+  qNamesOf = null; qSetsOf = null; // the search names and the content filter results include the requirements
+}
+
+/* ---------------------------------------------------------------------------
  * 05-ui-core.js — shared UI building blocks: chips, pills, issue badges,
  * expandable object cards, the detail renderers and the side panel (drawer).
  * ------------------------------------------------------------------------- */
@@ -1709,6 +1850,7 @@ const TYPES = {
   risk: { label: 'Risk', plural: 'Risks', icon: 'risk' },
   rmi: { label: 'Mitigation item', plural: 'Mitigation items', icon: 'rmi' },
   group: { label: 'Mitigation group', plural: 'Mitigation groups', icon: 'group' },
+  req: { label: 'Requirement', plural: 'Requirements', icon: 'req' }, // from the requirements workbook (04r-reqs.js)
 };
 
 let M = null; // current model
@@ -1726,7 +1868,7 @@ const state = {
        dom: Dominance — null = off, else the dominant column (the crown) from which the search is evaluated */
     flow: { cols: ['threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, pending: [], hideNR: true, hideNRFlash: false, libOpen: false, dom: null },
     issues: { cats: new Set(), q: '', by: 'type' },
-    /* Linker helper (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
+    /* Linker (in development), per column (L = left, R = right): object type, filter (flt: a search of the column's
        type, as in Connections), MiniLisa query (lq: text, or sim = the object whose text is the query) and details stack */
     linker: { types: { L: 'risk', R: 'rmi' }, open: { L: [], R: [] }, linkMsg: false, hideNR: true, hideNRFlash: false,
       flt: { L: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] }, R: { focus: null, draft: null, qOpen: false, libOpen: false, pending: [] } },
@@ -1741,6 +1883,7 @@ function objTitle(o) {
     case 'rmi': return rmiText(o);
     case 'group': return o.name;
     case 'assumption': return o.title;
+    case 'req': return o.title;
     default: return '';
   }
 }
@@ -1749,7 +1892,7 @@ function objLabel(o) { return o.type === 'component' ? o.name : o.id; }
 function rmiText(m) { return m.text || (m.base ? '(no text in “Mitigation item”)' : 'Unknown RMI ID — not in “' + ((M && M.sheetNames.rmi) || 'Risk mitigations individual') + '”'); }
 /** One mitigation item in a list: RMI ID + text, opens the item. */
 function itemButton(m) { const open = opener(); return h('button.item-text', { type: 'button', tip: m.id + ' — open this mitigation item', onclick: () => open(m) }, h('span.item-id', m.id), rmiText(m)); }
-/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker helper
+/* Where a click on an object inside rendered content opens it: the side panel (openObj) by default. The Linker
    renders its two detail windows with its own opener (withOpener), so links inside a window stay in that window.
    chip / itemButton / riskRow take the opener when they are created. */
 let objOpener = null;
@@ -1844,7 +1987,7 @@ function section(title, content, opts) {
   return h('details.sec', { open: opts.open !== false }, h('summary', icon('chevron', 12), h('span.sec-t', title), opts.count != null ? h('span.count', opts.count) : null, opts.note ? h('span.sec-note', opts.note) : null), h('div.sec-b', content));
 }
 function field(label, value) { return h('div.field', h('div.field-l', label), h('div.field-v', value == null || value === '' || (Array.isArray(value) && !value.length) ? dash() : value)); }
-function sourceLine(o) { return o.sheet ? h('div.source', icon('file', 12), 'Workbook: “' + o.sheet + '”, row ' + (o.row + 1)) : null; }
+function sourceLine(o) { return o.sheet ? h('div.source', icon('file', 12), (o.book ? 'Requirements workbook “' + o.book + '”, sheet “' + o.sheet + '”' : 'Workbook: “' + o.sheet + '”') + ', row ' + (o.row + 1)) : null; }
 function validityBadge(v) {
   if (!v) return dash();
   const yes = /^(yes|y|valid|true|x|ok|✓|applicable)\b/i.test(v), no = /^(no|n|invalid|not valid|false|not applicable|n\/a)\b/i.test(v);
@@ -1903,7 +2046,7 @@ function issueRow(it, withObj) {
       it.excerpt ? h('code.excerpt', it.excerpt) : null,
       it.hint ? h('div.issue-hint', it.hint) : null,
       h('div.issue-meta',
-        it.sheet ? h('span.loc', { tip: 'Where to fix it in Excel' }, icon('file', 11), '“' + it.sheet + '”' + (it.cell ? ' · ' + (/^row/.test(it.cell) ? it.cell : 'cell ' + it.cell) : '') + (it.line ? ' · line ' + it.line : '')) : null,
+        it.sheet ? h('span.loc', { tip: 'Where to fix it in Excel' }, icon('file', 11), (it.book ? it.book + ' · ' : '') + '“' + it.sheet + '”' + (it.cell ? ' · ' + (/^row/.test(it.cell) ? it.cell : 'cell ' + it.cell) : '') + (it.line ? ' · line ' + it.line : '')) : null,
         withObj ? it.refs.filter((o) => o.type).slice(0, 4).map((o) => chip(o)) : null)));
 }
 function issuesSection(o) {
@@ -2048,6 +2191,20 @@ const DETAIL = {
       section('Linked risks', riskList(a.risks), { count: a.risks.length, note: 'derived from “Related assumptions” in the risk analysis' }),
       issuesSection(a), sourceLine(a));
   },
+  req(q, ctx) {
+    const v = (x) => (x ? h('span.text', x) : null);
+    return h('div.detail',
+      ctx.inline ? null : h('p.lead', q.title || h('span.muted', 'No title')),
+      q.description ? h('p.text', q.description) : null,
+      h('div.fields',
+        field('Main category', v(q.mainCategory)), field('Sub-category', v(q.subCategory)), field('Group', v(q.reqGroup)),
+        field('Implementation priority (mil.)', v(q.prioMil)), field('Implementation priority (civ.)', v(q.prioCiv))),
+      section('Origin', h('div.fields',
+        field('Requirement standard origin', v(q.stdOrigin)), field('Requirement standard origin ID', v(q.stdOriginId)),
+        field('Requirement origin priority', v(q.originPriority)), field('Requirement origin modal verb', v(q.modalVerb)))),
+      section('Mitigation items', q.rmis.length ? h('div', q.rmis.map((m) => itemButton(m))) : h('div.muted.small', 'Not linked yet: the requirements workbook has no links to mitigation items (they will be linked n:n).'), { count: q.rmis.length }),
+      issuesSection(q), sourceLine(q));
+  },
   component(c) {
     const threats = uniq(c.risks.map((r) => r.threat).filter(Boolean)).sort((a, b) => (a.num || 0) - (b.num || 0));
     const groups = uniq(c.risks.flatMap((r) => r.groups));
@@ -2103,12 +2260,19 @@ function renderDrawer(focus) {
   if (focus === 'issues') { const sec = [...panel.querySelectorAll('.sec-t')].find((x) => x.textContent === 'Issues'); if (sec) sec.scrollIntoView({ block: 'start' }); }
 }
 
-/* ---- tooltip (text only) ------------------------------------------------------------------ */
+/* ---- tooltip (text only): the black explanation box ---------------------------------------------------- */
+/* Shown only after the mouse rests on an element with data-tip for TIP_DELAY ms (or at once when it gets the keyboard
+   focus). Never on the objects of the Connections columns and of the Linker lists (.fnode, .lk-row): there it covered
+   the neighbouring objects; their details open with a click. */
+const TIP_DELAY = 500, TIP_NONE = '.fnode, .lk-row';
 function initTooltip() {
   const tip = h('div.tooltip', { role: 'tooltip' });
   document.body.append(tip);
-  let cur = null;
+  let cur = null, pend = null, timer = null; // cur: shown for it; pend: waiting for it
+  const target = (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); return el && !el.closest(TIP_NONE) ? el : null; };
   const show = (el) => {
+    clearTimeout(timer); timer = null; pend = null;
+    if (!el.isConnected || !el.dataset.tip) return;
     cur = el;
     tip.textContent = el.dataset.tip;
     tip.classList.add('on');
@@ -2118,9 +2282,14 @@ function initTooltip() {
     x = Math.max(6, Math.min(x, window.innerWidth - tr.width - 6));
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
   };
-  const hide = () => { cur = null; tip.classList.remove('on'); };
-  document.addEventListener('mouseover', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el && el !== cur) show(el); else if (!el && cur) hide(); });
-  document.addEventListener('focusin', (e) => { const el = e.target.closest && e.target.closest('[data-tip]'); if (el) show(el); });
+  const hide = () => { clearTimeout(timer); timer = null; pend = null; cur = null; tip.classList.remove('on'); };
+  document.addEventListener('mouseover', (e) => {
+    const el = target(e);
+    if (el && (el === cur || el === pend)) return; // still on the same element
+    hide();
+    if (el) { pend = el; timer = setTimeout(() => show(el), TIP_DELAY); }
+  });
+  document.addEventListener('focusin', (e) => { const el = target(e); if (el && e.target.matches && e.target.matches(':focus-visible')) show(el); }); // keyboard only
   document.addEventListener('focusout', hide);
   document.addEventListener('mousedown', hide);
   document.addEventListener('scroll', hide, true);
@@ -2156,7 +2325,7 @@ function applyRiskFilter(risks, f) {
 }
 
 /* ---------------------------------------------------------------------------
- * 05l-lisa.js — MiniLisa search engine (used by the Linker helper columns).
+ * 05l-lisa.js — MiniLisa search engine (used by the Linker columns).
  * One index over every object of the workbook; the text of an object = its own attributes (the values of “Any
  * attribute”, never its links). Keyword search: BM25 (always). Meaning-based search: multilingual-e5-small vectors and
  * cosine similarity, once the models folder is loaded. Both lists are fused with Reciprocal Rank Fusion, at most
@@ -2169,7 +2338,9 @@ function applyRiskFilter(risks, f) {
  * chooses (read only, MiniLisa's layout) and accepted only if their SHA-256 is the pinned one; anything else is refused.
  * Saved index: when the user chose the workbook's folder (07w-write.js, chooseSaveFolder) — also in read-only mode —
  * the vectors are kept in “Risk Explorer save data/<workbook>.<time>.rre-index.json” (safeWrite) with the SHA-256 of
- * the workbook and of the model and a hash of every object's text. On loading, vectors of unchanged texts are reused;
+ * the workbook and of the model and a hash of every object's text. The requirements of the requirements workbook
+ * (04r-reqs.js) are indexed too and saved in their own file, “<requirements workbook>.<time>.rre-req-index.json”, so
+ * each saved index belongs to one workbook (lisaSources). On loading, vectors of unchanged texts are reused;
  * changed objects keep their previous vector until the new one is computed; then the new index is saved and the older
  * ones are deleted (safeDelete; retried when another program holds them). Only the newest index of a workbook is kept.
  * A saved index is untrusted data: it is used only if format, model, dimensions and every vector check out.
@@ -2184,9 +2355,9 @@ const ENGINE_VERSION = '1.31.0-dev.20260914-8d85527a0', ENGINE_SHA256 = ['49871f
 const MODEL_SHA256 = ['f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193'];
 const LISA_LIMIT = 40, LISA_BATCH = 8, LISA_INDEX_FORMAT = 'risk-register-explorer/search-index', LISA_INDEX_MAX = 64e6;
 const lisa = {
-  M: null, docs: [], kw: null, // index of the current workbook: docs[i] = { o, text }
+  M: null, reqs: null, docs: [], kw: null, // index of the current workbook and requirements: docs[i] = { o, text }
   status: 'off', msg: '', done: 0, dir: null, dirName: '', model: null, tok: null, dims: 0, vecs: null, has: null, gen: 0, load: 0, queue: Promise.resolve(),
-  modelSha: '', hashes: null, reused: 0, computed: 0, saved: null, idxNote: '', // saved index: what was reused / computed, the file kept
+  modelSha: '', hashes: null, reused: 0, computed: 0, computedBy: {}, saved: null, savedReq: null, idxNote: '', // saved index: what was reused / computed (per source), the files kept
   listeners: new Set(),
 };
 function lisaNotify() { for (const f of [...lisa.listeners]) f(); }
@@ -2194,9 +2365,9 @@ function lisaNotify() { for (const f of [...lisa.listeners]) f(); }
 function lisaText(o) { return fieldValues(o, fieldList(o.type)[0]).join('\n'); }
 /** (Re)builds the keyword index when another workbook was read; vectors are computed again if the model is loaded. */
 function lisaIndex() {
-  if (!M || lisa.M === M) return;
-  lisa.M = M; lisa.gen++;
-  lisa.docs = ['risk', 'rmi', 'group', 'threat', 'assumption', 'component'].flatMap((t) => qPool(t)).map((o) => ({ o, text: lisaText(o) }));
+  if (!M || (lisa.M === M && lisa.reqs === M.reqs)) return;
+  lisa.M = M; lisa.reqs = M.reqs; lisa.gen++;
+  lisa.docs = ['risk', 'rmi', 'group', 'threat', 'assumption', 'component', 'req'].flatMap((t) => qPool(t)).map((o) => ({ o, text: lisaText(o) }));
   lisa.kw = new MiniLisa.KeywordIndex();
   lisa.kw.build(lisa.docs.map((d) => ({ x: d.text })), () => '');
   lisa.vecs = null; lisa.has = null; lisa.done = 0;
@@ -2281,19 +2452,20 @@ function lisaEmbed(texts) {
 }
 async function lisaEmbedAll() {
   const gen = lisa.gen, docs = lisa.docs, n = docs.length, D = lisa.dims;
-  lisa.vecs = new Float32Array(n * D); lisa.has = new Uint8Array(n); lisa.done = 0; lisa.reused = 0; lisa.computed = 0; lisa.saved = null; lisa.idxNote = '';
+  lisa.vecs = new Float32Array(n * D); lisa.has = new Uint8Array(n); lisa.done = 0; lisa.reused = 0; lisa.computed = 0; lisa.computedBy = {}; lisa.saved = null; lisa.savedReq = null; lisa.idxNote = '';
   lisa.status = 'indexing'; lisa.msg = ''; lisaNotify();
   const hashes = await Promise.all(docs.map((d) => sha256(new TextEncoder().encode('passage: ' + d.text))));
-  let prior = { name: null };
-  try { prior = await lisaReadIndex(); } catch (e) { prior = { name: null }; }
+  const priors = {}; // the saved index of each source (risk workbook, requirements workbook)
+  for (const src of lisaSources()) { try { priors[src.key] = await lisaReadIndex(src); } catch (e) { priors[src.key] = { name: null }; } }
   if (gen !== lisa.gen) return; // another workbook or model meanwhile
   lisa.hashes = hashes;
+  const prior = { byHash: { get: (h) => lisaFind(priors, 'byHash', h) }, byKey: { get: (k) => lisaFind(priors, 'byKey', k) } };
   /* the saved index: same text = same vector; a changed object keeps its previous vector until the new one is computed */
   const todo = [];
   docs.forEach((d, i) => {
-    const v = prior.byHash && prior.byHash.get(hashes[i]);
+    const v = prior.byHash.get(hashes[i]);
     if (v) { lisa.vecs.set(v, i * D); lisa.has[i] = 1; lisa.reused++; return; }
-    const old = prior.byKey && prior.byKey.get(lisaKey(d.o));
+    const old = prior.byKey.get(lisaKey(d.o));
     if (old) { lisa.vecs.set(old, i * D); lisa.has[i] = 1; }
     todo.push(i);
   });
@@ -2303,19 +2475,26 @@ async function lisaEmbedAll() {
     let vs;
     try { vs = await lisaEmbed(part.map((i) => 'passage: ' + docs[i].text)); } catch (e) { console.error(e); lisaFail('The search index could not be built: ' + (e && e.message ? e.message : e)); return; }
     if (gen !== lisa.gen) return;
-    vs.forEach((v, t) => { lisa.vecs.set(v, part[t] * D); lisa.has[part[t]] = 1; });
+    vs.forEach((v, t) => { lisa.vecs.set(v, part[t] * D); lisa.has[part[t]] = 1; const k = lisaSrcKey(docs[part[t]].o); lisa.computedBy[k] = (lisa.computedBy[k] || 0) + 1; });
     lisa.computed += part.length; lisa.done += part.length;
     lisaNotify();
     await new Promise((r) => setTimeout(r, 0));
   }
   lisa.status = 'ready'; lisaNotify();
-  await lisaPersist(prior);
+  await lisaPersist(priors);
 }
 
 /* ---- the saved index (in “Risk Explorer save data” of the folder chosen for it) ---------------------------------- */
 const lisaKey = (o) => o.type + ':' + (o.key || o.id);
-const lisaBase = () => (M.file.name.replace(/\.(xlsx|xlsm)$/i, '').replace(/[^\w .-]+/g, '_').slice(0, 80) || 'workbook');
-const lisaIndexRx = () => new RegExp('^' + lisaBase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\.\\d{4}-\\d{2}-\\d{2}_\\d{6}-\\d{3}\\.rre-index\\.json$');
+/* one saved index per workbook: the risk workbook (every object but the requirements) and, when one is open, the
+   requirements workbook (the requirements) — with different endings, so the files of one never match the other */
+const lisaSrcKey = (o) => (o.type === 'req' ? 'req' : 'wb');
+const lisaSources = () => (!M ? [] : [{ key: 'wb', name: M.file.name, sha: state.hash, ext: '.rre-index.json', what: 'risk analysis' }]
+  .concat(RQ.model ? [{ key: 'req', name: RQ.model.file.name, sha: RQ.hash, ext: '.rre-req-index.json', what: 'requirements' }] : []));
+const lisaFind = (priors, map, k) => { for (const p of Object.values(priors)) { const v = p[map] && p[map].get(k); if (v) return v; } return null; };
+const lisaBase = (name) => (String(name).replace(/\.(xlsx|xlsm)$/i, '').replace(/[^\w .-]+/g, '_').slice(0, 80) || 'workbook');
+const lisaEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const lisaIndexRx = (src) => new RegExp('^' + lisaEsc(lisaBase(src.name)) + '\\.\\d{4}-\\d{2}-\\d{2}_\\d{6}-\\d{3}' + lisaEsc(src.ext) + '$');
 function lisaEncode(v) { const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
 function lisaDecode(s) {
   try {
@@ -2328,17 +2507,18 @@ function lisaDecode(s) {
     return v;
   } catch (e) { return null; }
 }
-/** The index files of the open workbook in the save folder, oldest first (none when no folder was chosen). */
-async function lisaIndexFiles() {
+/** The index files of one source (workbook) in the save folder, oldest first (none when no folder was chosen). */
+async function lisaIndexFiles(src) {
   const root = saveRoot('index');
-  if (!root || !M) return { top: null, names: [] };
+  if (!root || !M || !src) return { top: null, names: [] };
   let top;
   try { top = await root.getDirectoryHandle(SAVE_DIR); } catch (e) { return { top: null, names: [] }; }
-  return { top, names: await listFiles(top, lisaIndexRx()) };
+  return { top, names: await listFiles(top, lisaIndexRx(src)) };
 }
-/** The newest saved index of this workbook made with the loaded model. Untrusted: checked field by field, else ignored. */
-async function lisaReadIndex() {
-  const { top, names } = await lisaIndexFiles();
+/** The newest saved index of one source made with the loaded model (default: the risk workbook). Untrusted: checked
+    field by field, else ignored. */
+async function lisaReadIndex(src) {
+  const { top, names } = await lisaIndexFiles(src || lisaSources()[0]);
   for (const name of names.slice().reverse()) {
     try {
       const f = await (await top.getFileHandle(name)).getFile();
@@ -2358,26 +2538,36 @@ async function lisaReadIndex() {
   }
   return { name: null };
 }
-/** Saves the index when a folder was chosen for it and the saved one is not up to date; then deletes the older ones
-    (only the newest index of a workbook is kept; one that another program holds is deleted on a later save). */
-async function lisaPersist(prior) {
-  if (!saveRoot('index') || lisa.status !== 'ready' || !M || lisa.M !== M || !lisa.hashes) return;
-  const gen = lisa.gen;
-  if (!prior) { try { prior = await lisaReadIndex(); } catch (e) { prior = { name: null }; } }
-  let keep = prior.name;
-  if (!(prior.name && prior.workbookSha === state.hash && lisa.computed === 0)) {
-    const now = new Date(), name = lisaBase() + '.' + stamp(now) + '-' + String(now.getMilliseconds()).padStart(3, '0') + '.rre-index.json';
-    const data = JSON.stringify({ format: LISA_INDEX_FORMAT, version: 1, tool: 'Risk Register Explorer', created: now.toISOString(),
-      note: 'Search index of the MiniLisa search. As confidential as the workbook: see README.txt.',
-      workbook: { name: M.file.name, sha256: state.hash }, model: { name: 'multilingual-e5-small', sha256: lisa.modelSha, dims: lisa.dims },
-      objects: lisa.docs.map((d, i) => ({ k: lisaKey(d.o), h: lisa.hashes[i], v: lisaEncode(lisa.vecs.subarray(i * lisa.dims, (i + 1) * lisa.dims)) })) });
-    try { await safeWrite('index', name, data); } catch (e) { lisa.idxNote = 'The search index could not be saved: ' + (e && e.message ? e.message : e); lisaNotify(); return; }
+/** Saves the index of every source (risk workbook, requirements workbook) when a folder was chosen for it and its saved
+    one is not up to date; then deletes the older ones of that source (only the newest index of a workbook is kept; one
+    that another program holds is deleted on a later save). priors: the saved indexes read before, by source. */
+async function lisaPersist(priors) {
+  if (!saveRoot('index') || lisa.status !== 'ready' || !M || lisa.M !== M || lisa.reqs !== M.reqs || !lisa.hashes) return;
+  const gen = lisa.gen, notes = [], kept = {};
+  priors = priors || {};
+  for (const src of lisaSources()) {
+    let prior = priors[src.key];
+    if (!prior) { try { prior = await lisaReadIndex(src); } catch (e) { prior = { name: null }; } }
     if (gen !== lisa.gen) return;
-    keep = name; lisa.saved = { name, fresh: true };
-  } else lisa.saved = { name: prior.name, fresh: false };
-  const { names } = await lisaIndexFiles(), failed = [];
-  for (const n of names) if (n !== keep) { try { await safeDelete('index', n); } catch (e) { failed.push(n); } }
-  lisa.idxNote = failed.length ? plural(failed.length, 'older index', 'older indexes') + ' could not be deleted yet (in use by another program?): ' + failed.join(', ') + ' — retried at the next save.' : '';
+    let keep = prior.name, saved;
+    if (!(prior.name && prior.workbookSha === src.sha && !lisa.computedBy[src.key])) {
+      const now = new Date(), name = lisaBase(src.name) + '.' + stamp(now) + '-' + String(now.getMilliseconds()).padStart(3, '0') + src.ext, objects = [];
+      lisa.docs.forEach((d, i) => { if (lisaSrcKey(d.o) === src.key) objects.push({ k: lisaKey(d.o), h: lisa.hashes[i], v: lisaEncode(lisa.vecs.subarray(i * lisa.dims, (i + 1) * lisa.dims)) }); });
+      const data = JSON.stringify({ format: LISA_INDEX_FORMAT, version: 1, tool: 'Risk Register Explorer', created: now.toISOString(),
+        note: 'Search index of the MiniLisa search (' + src.what + '). As confidential as the workbook: see README.txt.',
+        workbook: { name: src.name, sha256: src.sha }, model: { name: 'multilingual-e5-small', sha256: lisa.modelSha, dims: lisa.dims }, objects });
+      try { await safeWrite('index', name, data); } catch (e) { notes.push('The search index' + (src.key === 'req' ? ' of the requirements' : '') + ' could not be saved: ' + (e && e.message ? e.message : e)); continue; }
+      if (gen !== lisa.gen) return;
+      keep = name; saved = { name, fresh: true };
+    } else saved = { name: prior.name, fresh: false };
+    kept[src.key] = saved;
+    const { names } = await lisaIndexFiles(src), failed = [];
+    for (const n of names) if (n !== keep) { try { await safeDelete('index', n); } catch (e) { failed.push(n); } }
+    if (failed.length) notes.push(plural(failed.length, 'older index', 'older indexes') + ' could not be deleted yet (in use by another program?): ' + failed.join(', ') + ' — retried at the next save.');
+  }
+  if (gen !== lisa.gen) return;
+  /* published together, once the older files were dealt with */
+  lisa.saved = kept.wb || null; lisa.savedReq = kept.req || null; lisa.idxNote = notes.join(' ');
   lisaNotify();
 }
 
@@ -2505,13 +2695,13 @@ function exprRemap(n) {
 }
 
 /* ---- names: how objects are written in a search ------------------------------------------------ */
-const Q_TYPE_ALIAS = { component: 'component', comp: 'component', assumption: 'assumption', asm: 'assumption', threat: 'threat', risk: 'risk', rmi: 'rmi', item: 'rmi', group: 'group', rmg: 'group' };
+const Q_TYPE_ALIAS = { component: 'component', comp: 'component', assumption: 'assumption', asm: 'assumption', threat: 'threat', risk: 'risk', rmi: 'rmi', item: 'rmi', group: 'group', rmg: 'group', req: 'req', requirement: 'req' };
 let qNamesOf = null, qNamesMap = null;
 /** lower-case label (ID, or name of a component) -> objects; removed mitigation items are not searchable. */
 function qNames() {
   if (qNamesOf === M && qNamesMap) return qNamesMap;
   const idx = new Map();
-  for (const list of [M.components, M.assumptions, M.threats, M.risks, M.rmis, M.groups]) {
+  for (const list of [M.components, M.assumptions, M.threats, M.risks, M.rmis, M.groups, M.reqs]) {
     for (const o of list) { const k = objLabel(o).toLowerCase(); if (!k) continue; const l = idx.get(k); if (!l) idx.set(k, [o]); else if (!l.includes(o)) l.push(o); }
   }
   qNamesOf = M; qNamesMap = idx;
@@ -2669,17 +2859,28 @@ function qParse(text) {
 /**
  * Kept in memory while the tab is open (it survives reloading or opening another workbook). Nothing is stored in the
  * browser: “Download library” saves it as a JSON file and “Load library” reads one back (07c-search.js).
- * filter: {kind:'filter', name, type, field, op, text, whole}   search: {kind:'search', name, expr}
+ * filter: {kind:'filter', name, type, field, op, text, whole, values (list conditions)}   search: {kind:'search', name, expr}
  */
 const searchLib = { items: [], dirty: false };
 const LIB_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$/;
 function libGet(name) { const k = String(name).toLowerCase(); return searchLib.items.find((x) => x.name.toLowerCase() === k) || null; }
 
+/* pick: the value is chosen from a list (only for attributes with `choices`, e.g. the main category of a requirement) */
 const FILTER_OPS = [
+  { key: 'is', label: 'is one of', pick: true }, { key: 'isnot', label: 'is not one of', pick: true },
   { key: 'contains', label: 'contains', word: true }, { key: 'not', label: 'does not contain', word: true },
   { key: 'empty', label: 'is empty' }, { key: 'filled', label: 'is not empty' },
 ];
 const qOpNeedsWord = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).word;
+const qOpPicks = (op) => !!(FILTER_OPS.find((o) => o.key === op) || {}).pick;
+/** The conditions an attribute offers: the list conditions only when it has choices. */
+const qOpsFor = (fd) => FILTER_OPS.filter((o) => !o.pick || !!(fd && fd.choices));
+/** Choices of a list attribute: the fixed list, then the other values found in the workbook (extra = not in the list). */
+function qChoices(list, found) {
+  const k = (v) => qNorm(v).trim(), known = new Set(list.map(k)), out = list.map((v) => ({ value: v, extra: false }));
+  for (const v of uniq(found.map((x) => str(x)).filter(Boolean))) if (!known.has(k(v))) { known.add(k(v)); out.push({ value: v, extra: true }); }
+  return out;
+}
 const qIdTitles = (list) => list.map((x) => objLabel(x) + (objTitle(x) ? ' ' + objTitle(x) : ''));
 const qIdx = (v) => (v == null ? '' : str(v) + ' (' + LEVEL_LABEL[levelOf(v)] + ')');
 const qEnum = (item, raw) => (item ? item.label : raw);
@@ -2738,6 +2939,17 @@ const FILTER_FIELDS = {
     { key: 'items', label: 'Mitigation items', rel: true, from: 'RMI IDs of its “RMI ID” cell and the texts of those items', get: (g) => qIdTitles(g.rmis) },
     { key: 'risks', label: 'Risks addressed', rel: true, from: 'Risks that use its items', get: (g) => qIdTitles(g.risks) },
   ],
+  /* requirements workbook (04r-reqs.js): the twelve columns of its sheets, and the part of the sheet name after the prefix */
+  req: [
+    { key: 'id', label: 'ID' }, { key: 'title', label: 'Title' }, { key: 'description', label: 'Description' },
+    { key: 'mainCategory', label: 'Main category', from: 'Column “… Main Category”', choices: () => qChoices(REQ_MAIN_CATEGORIES, M.reqs.map((q) => q.mainCategory)) }, { key: 'subCategory', label: 'Sub-category', from: 'Column “… Sub-category”', choices: () => qChoices(REQ_SUB_CATEGORIES, M.reqs.map((q) => q.subCategory)) },
+    { key: 'reqGroup', label: 'Group', from: 'Column “… Group”' },
+    { key: 'prioMil', label: 'Implementation priority (mil.)', from: 'Column “… Implementation Priority (mil.)”' }, { key: 'prioCiv', label: 'Implementation priority (civ.)', from: 'Column “… Implementation Priority (civ.)”' },
+    { key: 'stdOrigin', label: 'Requirement standard origin' }, { key: 'stdOriginId', label: 'Requirement standard origin ID' },
+    { key: 'originPriority', label: 'Requirement origin priority' }, { key: 'modalVerb', label: 'Requirement origin modal verb' },
+    { key: 'topic', label: 'Sheet', from: 'Name of its sheet after “HENSOLDT Secure SW req.”' },
+    { key: 'rmis', label: 'Mitigation items', rel: true, from: 'Mitigation items linked to it (none yet: the requirements workbook has no links)', get: (q) => qIdTitles(q.rmis) },
+  ],
 };
 const FILTER_ISSUE_FIELDS = [
   { key: 'errors', label: 'Errors', cat: 'consistency', from: 'Format and consistency errors found by the checks (title, message, cell text, check code)', get: (o) => qIssueTexts(o, ['format', 'consistency']) },
@@ -2751,7 +2963,7 @@ function fieldValues(o, f) {
   return (Array.isArray(v) ? v : [v]).map((x) => str(x)).filter(Boolean);
 }
 /** Objects a filter of this type can find (removed mitigation items are never searched). */
-function qPool(type) { return { component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups }[type] || []; }
+function qPool(type) { return { component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups, req: M.reqs }[type] || []; }
 const qNorm = (s) => String(s).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ');
 const qEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Case-insensitive search of the word (or phrase); `whole` = not inside a longer word. */
@@ -2766,6 +2978,10 @@ function filterMatcher(f) {
   if (!fd) return () => false;
   if (f.op === 'empty') return (o) => !fieldValues(o, fd).length;
   if (f.op === 'filled') return (o) => fieldValues(o, fd).length > 0;
+  if (qOpPicks(f.op)) { /* the value equals one of the chosen ones (any case, spaces ignored at the ends) */
+    const set = new Set((f.values || []).map((v) => qNorm(v).trim())), is = (o) => fieldValues(o, fd).some((v) => set.has(qNorm(v).trim()));
+    return f.op === 'isnot' ? (o) => !is(o) : is;
+  }
   const rx = qWordRx(f);
   if (!rx) return () => f.op !== 'not';
   const hit = (o) => fieldValues(o, fd).some((v) => rx.test(qNorm(v)));
@@ -2776,13 +2992,13 @@ const qSets = new Map();
 /** The objects a content filter finds in the current workbook (cached per workbook and definition). */
 function filterSet(f) {
   if (qSetsOf !== M) { qSets.clear(); qSetsOf = M; }
-  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole]);
+  const key = JSON.stringify([f.type, f.field, f.op, f.text, !!f.whole, f.values || null]);
   if (!qSets.has(key)) { const m = filterMatcher(f); qSets.set(key, new Set(qPool(f.type).filter(m))); }
   return qSets.get(key);
 }
 function filterDesc(f) {
   const fd = fieldDef(f.type, f.field), op = FILTER_OPS.find((o) => o.key === f.op);
-  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : '');
+  return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : qOpPicks(f.op) ? ' ' + (f.values || []).map((v) => '“' + v + '”').join(', ') : '');
 }
 /** Every name a library item refers to (to block deleting a filter that a saved search still uses). */
 function libUsers(name) {
@@ -2809,14 +3025,15 @@ function exprDropRef(n, name) {
 }
 
 /* ---- evaluation ------------------------------------------------------------------------------------------- */
-const Q_DIMS = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group'];
-const qEmptyDims = () => ({ component: [], assumption: [], threat: [], risk: [], rmi: [], group: [] });
+const Q_DIMS = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group', 'req'];
+const qEmptyDims = () => ({ component: [], assumption: [], threat: [], risk: [], rmi: [], group: [], req: [] });
 /**
  * Anchors = everything the Connections view shows without a search: every visible risk (with what it links), plus the
  * objects no visible risk links — items no risk uses (with their groups), groups without items, components and
- * assumptions without visible risks. d[type] = the objects of that type the anchor links.
+ * assumptions and requirements without visible risks. d[type] = the objects of that type the anchor links.
+ * Requirements reach a risk through its mitigation items (rmi.reqs; the requirements workbook has no links yet).
  */
-const qRiskDims = (r) => ({ component: r.components, assumption: r.assumptions, threat: r.threat ? [r.threat] : [], risk: [r], rmi: uniq(r.items.map((o) => o.rmi)), group: r.groups });
+const qRiskDims = (r) => { const rmi = uniq(r.items.map((o) => o.rmi)); return { component: r.components, assumption: r.assumptions, threat: r.threat ? [r.threat] : [], risk: [r], rmi, group: r.groups, req: uniq(rmi.flatMap((m) => m.reqs || [])) }; };
 function flowAnchors(baseRisks) {
   const vis = new Set(baseRisks), out = [];
   for (const r of baseRisks) out.push({ r, d: qRiskDims(r) });
@@ -2825,6 +3042,7 @@ function flowAnchors(baseRisks) {
   for (const g of M.groups) if (!g.rmis.length) out.push({ o: g, d: { ...qEmptyDims(), group: [g] } });
   for (const c of M.components) if (alone(c)) out.push({ o: c, d: { ...qEmptyDims(), component: [c] } });
   for (const a of M.assumptions) if (alone(a)) out.push({ o: a, d: { ...qEmptyDims(), assumption: [a] } });
+  for (const q of M.reqs) if (alone(q)) out.push({ o: q, d: { ...qEmptyDims(), req: [q] } });
   return out;
 }
 /**
@@ -2837,10 +3055,10 @@ function flowAnchors(baseRisks) {
 function domAnchors(baseRisks, T) {
   if (T === 'risk') return baseRisks.map((r) => ({ r, o: r, rs: [r], d: qRiskDims(r) }));
   const vis = new Set(baseRisks), active = new Set(M.rmis), via = (rs, f) => uniq(rs.flatMap(f));
-  const list = T === 'threat' ? M.threats.filter((t) => !t.risks.length || t.risks.some((r) => vis.has(r))) : { component: M.components, assumption: M.assumptions, rmi: M.rmis, group: M.groups }[T];
+  const list = T === 'threat' ? M.threats.filter((t) => !t.risks.length || t.risks.some((r) => vis.has(r))) : { component: M.components, assumption: M.assumptions, rmi: M.rmis, group: M.groups, req: M.reqs }[T];
   return list.map((o) => {
     const rs = o.risks.filter((r) => vis.has(r));
-    const d = { component: via(rs, (r) => r.components), assumption: via(rs, (r) => r.assumptions), threat: via(rs, (r) => (r.threat ? [r.threat] : [])), risk: rs, rmi: via(rs, (r) => r.items.map((i) => i.rmi)), group: via(rs, (r) => r.groups) };
+    const d = { component: via(rs, (r) => r.components), assumption: via(rs, (r) => r.assumptions), threat: via(rs, (r) => (r.threat ? [r.threat] : [])), risk: rs, rmi: via(rs, (r) => r.items.map((i) => i.rmi)), group: via(rs, (r) => r.groups), req: via(rs, (r) => qRiskDims(r).req) };
     d[T] = [o];
     if (T === 'rmi') d.group = o.groups;
     if (T === 'group') d.rmi = o.rmis.filter((m) => active.has(m));
@@ -2892,7 +3110,7 @@ function qRestrict(d, conj) {
   const P = qPos(conj), keep = qKeep;
   const rmi = P.rmi ? keep(d.rmi, P.rmi) : P.group ? d.rmi.filter((m) => m.groups.some((g) => P.group.has(g))) : d.rmi;
   const group = P.group ? keep(d.group, P.group) : d.rmi.length ? uniq(rmi.flatMap((m) => m.groups)) : d.group;
-  return { component: keep(d.component, P.component), assumption: keep(d.assumption, P.assumption), threat: d.threat, risk: d.risk, rmi, group };
+  return { component: keep(d.component, P.component), assumption: keep(d.assumption, P.assumption), threat: d.threat, risk: d.risk, rmi, group, req: keep(d.req, P.req) };
 }
 /**
  * Dominance: what a dominant object (anchor a of type T) that satisfies one conjunction shows — one view per witness
@@ -3461,7 +3679,9 @@ document.addEventListener('click', (e) => {
 const sameSpot = (lc, e) => Math.abs(lc.x - e.clientX) <= DBL_PX && Math.abs(lc.y - e.clientY) <= DBL_PX;
 document.addEventListener('keyup', (e) => { if ((e.key === 'Control' || e.key === 'Meta') && flowApply && state.view === 'connections') flowApply(); });
 window.addEventListener('blur', () => { if (flowApply && state.view === 'connections') flowApply(); });
-const FLOW_ORDER = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group'];
+/* requirements (req) are placed right of the groups, although they will be linked to the mitigation items (no links
+   yet): links between columns that are not neighbours in the risk analysis are derived through the risks */
+const FLOW_ORDER = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group', 'req'];
 ICONS.crown = ['M2.6 11 2 4.6l3.3 3L8 3l2.7 4.6 3.3-3-.6 6.4z', 'M3 13.4h10'];
 VIEWS.connections = function () {
   const ui = state.ui.flow;
@@ -3522,7 +3742,7 @@ VIEWS.connections = function () {
     const riskSet = baseRisks().filter((r) => perRisk.has(r)), showOf = new Map(riskSet.map((r) => [r, qMerge(perRisk.get(r))]));
     const baseSort = {
       component: (a, b) => natCmp(a.name, b.name), assumption: (a, b) => natCmp(a.id, b.id), threat: (a, b) => (a.num || 999) - (b.num || 999) || natCmp(a.id, b.id),
-      risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id), rmi: (a, b) => natCmp(a.id, b.id), group: (a, b) => natCmp(a.id, b.id),
+      risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id), rmi: (a, b) => natCmp(a.id, b.id), group: (a, b) => natCmp(a.id, b.id), req: reqOrder,
     };
     for (const t of cols) nodes[t].sort(baseSort[t]);
     /* edges between adjacent columns: per risk (weight = number of risks), drawn only between objects that one satisfied
@@ -3600,7 +3820,7 @@ VIEWS.connections = function () {
         els.set(o, el);
         col.append(el);
       }
-      if (!nodes[t].length) col.append(h('div.muted.small', 'none'));
+      if (!nodes[t].length) col.append(t === 'req' && !RQ.model ? h('div.muted.small.flow-noreq', 'No requirements workbook open. ', h('button.btn.sm', { type: 'button', id: 'flow-req-open', onclick: pickReqFile }, icon('req', 13), 'Open requirements…')) : h('div.muted.small', 'none'));
       flow.append(col);
     }
     const overlay = svg('svg', { class: 'flow-svg' });
@@ -3635,6 +3855,7 @@ VIEWS.connections = function () {
         if (o.type !== 'component') s.component.forEach((c) => ns.add(c));
         if (o.type !== 'assumption') s.assumption.forEach((a) => ns.add(a));
         if (o.type !== 'rmi' && o.type !== 'group') { s.rmi.forEach((m) => ns.add(m)); s.group.forEach((g) => ns.add(g)); }
+        if (o.type !== 'req') s.req.forEach((q) => ns.add(q));
       }
       if (o.type === 'rmi') o.groups.forEach((g) => ns.add(g));
       if (o.type === 'group') o.rmis.forEach((m) => ns.add(m));
@@ -3666,7 +3887,8 @@ VIEWS.connections = function () {
     if (res.hidden.length) host.prepend(h('p.note.warn', icon('warning', 12), res.hidden.join(', ') + ' — hidden by “Hide not relevant”: their risks are all not relevant.', showNR()));
     const domTxt = dom ? 'Dominance on ' + domName(dom) + ': the search is evaluated from the ' + domName(dom) + ' and the other columns show only what the ' + plural(nodes[dom] ? nodes[dom].length : res.hits.length, TYPES[dom].label.toLowerCase()) + ' shown link. ' : '';
     host.prepend(h('p.note', icon('info', 12), domTxt + (f ? 'Showing ' + total + ' objects on the paths that satisfy the search' + (riskSet.length ? ' (' + plural(riskSet.length, 'risk') + ')' : '') + '. Click another object to narrow further (AND); click an “and” / “or” in the focus bar to switch it. ' : total + ' objects. Click any object to isolate its connections, or Ctrl+click several and release Ctrl; hover to highlight only the objects linked to it through its own risks. Write a logical search in the box at the top right, or build content filters. '),
-      'Line thickness = number of risks behind a link. Items are linked to groups by the RMI IDs listed in the group’s “RMI ID” cell.'));
+      'Line thickness = number of risks behind a link. Items are linked to groups by the RMI IDs listed in the group’s “RMI ID” cell.',
+      cols.includes('req') ? ' Requirements have no links yet: the requirements workbook does not link them to mitigation items.' : ''));
   };
   const drawControls = () => {
     const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;
@@ -3703,7 +3925,7 @@ VIEWS.connections = function () {
     if (ui.libOpen) controls.append(flowLibrary(ui, api));
   };
   drawControls(); draw();
-  const head = viewHead('Connections', 'How components, assumptions, threats, risks, mitigation items and groups hang together. Choose the columns; links between non-adjacent object types are derived through the risks. Search by clicks, by a logical expression or with content filters.', tools);
+  const head = viewHead('Connections', 'How components, assumptions, threats, risks, mitigation items, groups and requirements hang together. Choose the columns; links between non-adjacent object types are derived through the risks. Search by clicks, by a logical expression or with content filters.', tools);
   head.classList.add('flow-head'); head.firstChild.append(colsHost);
   return h('div.view', head, controls, host);
 };
@@ -3762,7 +3984,7 @@ VIEWS.issues = function () {
  * download / load of the library as a JSON file. Logic: 05q-query.js.
  * `api` (from VIEWS.connections): setFocus(expr, {cols, refocus}), getFocus(), redraw(), controls(), baseRisks(), openSearch(),
  * dom() (the dominant column or null), evalFocus(ast) (the search evaluated as the view does, Dominance included).
- * The Linker helper columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
+ * The Linker columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
  * IDs, default “flow”), type() (the only object type of the column: the filter builder skips the object step, suggestions
  * and the library offer only that type), check(ast) (message when the search uses another type), usable(entry),
  * countText(result), help: false, showLib().
@@ -4010,21 +4232,23 @@ function flowLibrary(ui, api) {
       h('span.lib-act', h('button.btn.sm', { type: 'button', data: { op: 'show' }, tip: 'Show this search (it replaces the current one; you can then change it)', onclick: () => { if (bad) toast('@' + s.name + ': ' + bad, 'error'); else api.setFocus(r.ast, { cols: true }); } }, 'Show'), adders(s), tools(s)));
   };
   const file = h('input', { type: 'file', id: pre + 'lib-file', accept: '.json,application/json', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) libLoad(f, api); } });
-  return h('section.card.libp', { id: (api.idp || 'flow') + '-lib' },
+  /* compact (Linker panels): the explanation goes into a tooltip and each list scrolls in a short box */
+  const note = 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.';
+  return h('section.card.libp' + (api.compact ? '.compact' : ''), { id: (api.idp || 'flow') + '-lib' },
     h('header.libp-h', h('h3', icon('filter', 14), 'Filters & saved searches', api.libTitle ? h('span.libp-for', api.libTitle()) : null),
       hiddenN ? h('span.tag', { tip: 'Filters and saved searches of other object types cannot be used in this column' }, plural(hiddenN, 'entry', 'entries') + ' of other types not shown') : null,
-      h('span.muted.small', 'Kept while this tab is open (also when you reload or open another workbook); nothing is stored in the browser. Download the library to keep or share it.'),
+      api.compact ? h('span.lib-info', { tip: note }, icon('info', 13)) : h('span.muted.small', note),
       h('span.libp-tools',
         searchLib.dirty && searchLib.items.length ? h('span.tag.pending', { tip: 'Filters or searches changed since the library was last downloaded or loaded. They are lost when this tab is closed.' }, 'not downloaded') : null,
-        h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), 'Download library'),
-        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), 'Load library…'), file,
+        h('button.btn.sm', { type: 'button', tip: 'Save the library as a JSON file (a download, like the Excel export)', disabled: !searchLib.items.length, onclick: () => { libDownload(); api.controls(); } }, icon('download', 13), api.compact ? 'Download' : 'Download library'),
+        h('button.btn.sm', { type: 'button', id: pre + 'lib-load', tip: 'Read a library file downloaded before; entries with the same name are replaced', onclick: () => file.click() }, icon('upload', 13), api.compact ? 'Load…' : 'Load library…'), file,
         h('button.icon-btn.sm', { type: 'button', tip: 'Close', onclick: () => { ui.libOpen = false; api.controls(); } }, icon('close', 12)))),
     h('div.lib-sec', h('div.lib-sec-h', icon('filter', 12), 'Content filters', h('span.count', filters.length), h('button.btn.ghost.sm', { type: 'button', onclick: () => filterDialog(null, api) }, icon('plus', 12), 'New content filter')),
-      filters.length ? filters.map(fRow) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
+      filters.length ? h('div.lib-list', filters.map(fRow)) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
-      searches.length ? searches.map(sRow) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
+      searches.length ? h('div.lib-list', searches.map(sRow)) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
-/** Every search shown in the app (Connections and the two Linker helper columns), to rename or drop a library entry in all of them. */
+/** Every search shown in the app (Connections and the two Linker columns), to rename or drop a library entry in all of them. */
 function searchFocuses() {
   const lk = state.ui.linker.flt;
   return [{ get: () => state.ui.flow.focus, set: (x) => { state.ui.flow.focus = x || null; } }]
@@ -4045,7 +4269,7 @@ function libDelete(it, api) {
   if (users.length) { toast('@' + it.name + ' is used by ' + users.map((x) => '@' + x.name).join(', ') + '. Edit or delete ' + (users.length > 1 ? 'those searches' : 'that search') + ' first.', 'error'); return; }
   confirmDialog('Delete @' + it.name + '?', it.kind === 'filter' ? filterDesc(it) : it.expr, 'Delete', () => {
     searchLib.items = searchLib.items.filter((x) => x !== it); searchLib.dirty = true;
-    let inFocus = false; // drop it from every search that is shown (Connections and the Linker helper columns)
+    let inFocus = false; // drop it from every search that is shown (Connections and the Linker columns)
     for (const f of searchFocuses()) { const cur = f.get(), f2 = exprDropRef(cur, it.name); if (exprToText(f2) !== exprToText(cur)) { f.set(f2); inFocus = true; } }
     api.redraw();
     toast('Deleted @' + it.name + (inFocus ? ' and removed it from the searches that used it.' : '.'));
@@ -4072,9 +4296,14 @@ function libItemFrom(x) {
   const name = typeof x.name === 'string' ? x.name.trim() : '';
   if (!LIB_NAME.test(name)) return null;
   if (x.kind === 'filter') {
-    if (!FILTER_FIELDS[x.type] || !fieldDef(x.type, x.field) || !FILTER_OPS.some((o) => o.key === x.op)) return null;
+    const fd = FILTER_FIELDS[x.type] && fieldDef(x.type, x.field);
+    if (!fd || !qOpsFor(fd).some((o) => o.key === x.op)) return null;
     const text = typeof x.text === 'string' ? x.text.trim().slice(0, 200) : '';
     if (qOpNeedsWord(x.op) && !text) return null;
+    if (qOpPicks(x.op)) { /* list conditions: 1–50 chosen values, each a non-empty text */
+      if (!Array.isArray(x.values) || !x.values.length || x.values.length > 50 || !x.values.every((v) => typeof v === 'string' && v.trim() && v.length <= 200)) return null;
+      return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: '', whole: false, values: uniq(x.values.map((v) => v.trim())) };
+    }
     return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: qOpNeedsWord(x.op) ? text : '', whole: qOpNeedsWord(x.op) && x.whole === true };
   }
   if (x.kind === 'search' && typeof x.expr === 'string' && x.expr.trim() && x.expr.length <= 4000) return { kind: 'search', name, expr: x.expr.trim() };
@@ -4111,9 +4340,9 @@ function qSnippet(o, fd, rx) {
   return truncate(objTitle(o) || fieldValues(o, fd)[0] || '', 120);
 }
 function filterDialog(prev, api) {
-  /* a Linker helper column fixes the object type: the builder starts at the attribute card of that type */
+  /* a Linker column fixes the object type: the builder starts at the attribute card of that type */
   const fixed = api && api.type ? api.type() : null;
-  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole } : { type: fixed, field: null, op: 'contains', text: '', whole: false };
+  const st = prev ? { type: prev.type, field: prev.field, op: prev.op, text: prev.text || '', whole: !!prev.whole, values: (prev.values || []).slice() } : { type: fixed, field: null, op: 'contains', text: '', whole: false, values: [] };
   let name = prev ? prev.name : '', named = !!prev;
   const types = h('div.fb-types', { role: 'group', 'aria-label': 'Object type' }), card = h('div.fb-card'), cond = h('div.fb-cond'), prevBox = h('div.fb-prev', { 'aria-live': 'polite' });
   const word = h('input', { type: 'text', id: 'fb-word', placeholder: 'word or phrase…', value: st.text, spellcheck: 'false', autocomplete: 'off',
@@ -4124,12 +4353,13 @@ function filterDialog(prev, api) {
   const saveBtn = h('button.btn.primary', { type: 'button', id: 'fb-save', onclick: () => save(false) }, prev ? 'Save changes' : 'Save filter');
   const saveAdd = prev ? null : h('button.btn', { type: 'button', id: 'fb-save-add', tip: 'Save the filter and add it to the current search with AND', onclick: () => save(true) }, icon('plus', 13), 'Save and add to search');
   const steps = [1, 2, 3].map((n) => h('div.fb-step', h('span.fb-n', String(fixed ? n - 1 : n)), ['Object — what do you want to find?', 'Attribute — click it in the card', 'Condition'][n - 1]));
-  const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()));
-  const cur = () => ({ type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
+  const ready = () => !!(st.type && st.field && (!qOpNeedsWord(st.op) || st.text.trim()) && (!qOpPicks(st.op) || st.values.length));
+  const cur = () => (qOpPicks(st.op) ? { type: st.type, field: st.field, op: st.op, text: '', whole: false, values: st.values.slice() }
+    : { type: st.type, field: st.field, op: st.op, text: qOpNeedsWord(st.op) ? st.text.trim() : '', whole: qOpNeedsWord(st.op) && st.whole });
   const autoName = () => {
     if (!st.type) return '';
     const fd = st.field && fieldDef(st.type, st.field);
-    const w = qOpNeedsWord(st.op) ? (st.op === 'not' ? 'without-' : '') + st.text.trim() : st.op === 'empty' ? 'empty' : 'filled';
+    const w = qOpNeedsWord(st.op) ? (st.op === 'not' ? 'without-' : '') + st.text.trim() : qOpPicks(st.op) ? (st.op === 'isnot' ? 'not-' : '') + st.values.join('-') : st.op === 'empty' ? 'empty' : 'filled';
     const base = [st.type, fd && !fd.any ? st.field : '', w].filter(Boolean).join('-').replace(/[^A-Za-z0-9 _.-]+/g, '').trim().replace(/\s+/g, '-').slice(0, 52) || st.type;
     let n = base, i = 2;
     while (libGet(n) && libGet(n) !== prev) n = base + '-' + i++;
@@ -4145,7 +4375,7 @@ function filterDialog(prev, api) {
   const preview = () => {
     if (!named) { name = autoName(); nameInp.value = name; }
     if (st.field) {
-      if (!ready()) fill(prevBox, h('span.muted.small', 'Type the word or phrase the attribute must ' + (st.op === 'not' ? 'not ' : '') + 'contain (any case).'));
+      if (!ready()) fill(prevBox, h('span.muted.small', qOpPicks(st.op) ? 'Choose one or more values above.' : 'Type the word or phrase the attribute must ' + (st.op === 'not' ? 'not ' : '') + 'contain (any case).'));
       else {
         const f = cur(), pool = qPool(st.type), list = pool.filter(filterMatcher(f)), fd = fieldDef(st.type, st.field), rx = f.op === 'contains' ? qWordRx(f) : null;
         fill(prevBox, h('div.fb-count', h('b', { id: 'fb-count' }, String(list.length)), ' of ' + pool.length + ' ' + TYPES[st.type].plural.toLowerCase() + ' match'),
@@ -4155,7 +4385,8 @@ function filterDialog(prev, api) {
     }
     check();
   };
-  const drawTypes = () => fill(types, FLOW_ORDER.map((t) => h('button.fb-type.t-' + t + (st.type === t ? '.on' : ''), {
+  /* requirements only while a requirements workbook is open (or when the filter is one of them) */
+  const drawTypes = () => fill(types, FLOW_ORDER.filter((t) => t !== 'req' || M.reqs.length || st.type === t).map((t) => h('button.fb-type.t-' + t + (st.type === t ? '.on' : ''), {
     type: 'button', data: { type: t }, 'aria-pressed': String(st.type === t),
     onclick: () => { if (st.type === t) return; st.type = t; if (st.field && !fieldDef(t, st.field)) st.field = null; drawAll(); },
   }, icon(TYPES[t].icon, 18), h('b', TYPES[t].plural), h('span', plural(qPool(t).length, 'object')))));
@@ -4169,7 +4400,7 @@ function filterDialog(prev, api) {
         return h('button.gfield' + (st.field === fd.key ? '.on' : '') + (fd.cat ? '.gissue.cat-' + fd.cat : '') + (fd.any ? '.any' : ''), {
           type: 'button', role: 'option', data: { field: fd.key }, 'aria-selected': String(st.field === fd.key),
           tip: (fd.from ? fd.from + '\n' : '') + n + ' of ' + pool.length + ' have a value' + (ex && !fd.any ? '\ne.g. ' + truncate(ex, 160) : ''),
-          onclick: () => { st.field = fd.key; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
+          onclick: () => { if (st.field !== fd.key) st.values = []; st.field = fd.key; if (fd.choices && st.op !== 'isnot') st.op = 'is'; else if (!fd.choices && qOpPicks(st.op)) st.op = 'contains'; drawAll(); if (qOpNeedsWord(st.op)) setTimeout(() => { word.focus(); word.select(); }, 0); },
         }, h('span.gfield-l', fd.cat ? h('span.ibadge.cat-' + fd.cat, icon(ISSUE_CATS[fd.cat].icon, 11)) : fd.any ? icon('search', 13) : null, fd.label),
           h('span.gfield-v', fd.any ? 'all text of the ' + t.label.toLowerCase() : ex ? truncate(ex, 90) : '—'), h('span.gfield-n', { tip: n + ' of ' + pool.length + ' have a value' }, String(n)));
       }))));
@@ -4178,8 +4409,20 @@ function filterDialog(prev, api) {
     if (!st.field) { fill(cond, h('div.fb-hint', st.type ? 'Click an attribute in the card.' : 'Choose the object first.')); return; }
     const fd = fieldDef(st.type, st.field);
     fill(cond, h('div.fb-what', 'Find ', h('b', TYPES[st.type].plural.toLowerCase()), ' whose ', h('b', fd.label.toLowerCase())),
-      segmented(FILTER_OPS.map((o) => ({ value: o.key, label: o.label })), st.op, (v) => { st.op = v; drawCond(); preview(); if (qOpNeedsWord(v)) word.focus(); }, 'Condition'),
-      qOpNeedsWord(st.op) ? h('div.fb-word', word, h('label.fb-whole', { tip: 'Only as a whole word: “api” does not match “rapid”' }, whole, 'Whole word')) : null, prevBox);
+      segmented(qOpsFor(fd).map((o) => ({ value: o.key, label: o.label })), st.op, (v) => { st.op = v; drawCond(); preview(); if (qOpNeedsWord(v)) word.focus(); }, 'Condition'),
+      qOpNeedsWord(st.op) ? h('div.fb-word', word, h('label.fb-whole', { tip: 'Only as a whole word: “api” does not match “rapid”' }, whole, 'Whole word')) : null,
+      qOpPicks(st.op) ? pickList(fd) : null, prevBox);
+  };
+  /* list conditions: every value of the list as a toggle with how many objects have it; values found in the workbook
+     that are not in the list are offered after it, marked */
+  const pickList = (fd) => {
+    const pool = qPool(st.type), k = (v) => qNorm(v).trim(), on = new Set(st.values.map(k));
+    const n = (v) => pool.filter((o) => fieldValues(o, fd).some((x) => k(x) === k(v))).length;
+    return h('div.fb-pick', { id: 'fb-pick', role: 'group', 'aria-label': fd.label + ' values' }, fd.choices().map((c) => h('button.fb-pick-i' + (on.has(k(c.value)) ? '.on' : '') + (c.extra ? '.extra' : ''), {
+      type: 'button', 'aria-pressed': String(on.has(k(c.value))), data: { value: c.value },
+      tip: c.extra ? 'Found in the workbook, but not one of the listed ' + fd.label.toLowerCase() + ' values' : null,
+      onclick: () => { st.values = on.has(k(c.value)) ? st.values.filter((v) => k(v) !== k(c.value)) : st.values.concat(c.value); drawCond(); preview(); },
+    }, h('span.nr-box', on.has(k(c.value)) ? icon('check', 11) : null), h('span.fb-pick-l', c.value), c.extra ? h('span.tag.bad', 'not in the list') : null, h('span.count', String(n(c.value))))));
   };
   const drawAll = () => {
     drawTypes(); drawCard(); drawCond(); preview();
@@ -4272,7 +4515,7 @@ function searchHelp(api) {
 }
 
 /* ---------------------------------------------------------------------------
- * 07l-linker.js — Linker helper (IN DEVELOPMENT). Two columns of objects side by
+ * 07l-linker.js — Linker (IN DEVELOPMENT). Two columns of objects side by
  * side, the object type of each chosen by the user. An object opened from the
  * left column shows its details in a window on the LEFT, one from the right
  * column in a window on the RIGHT, so two details are open at the same time
@@ -4292,11 +4535,12 @@ function searchHelp(api) {
 ICONS.lisa = ['M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z', 'M10.3 10.3 14 14', 'M7 4.6v1.4M7 8v1.4M4.6 7H6M8 7h1.4'];
 ICONS.link = ['M6.6 9.4l2.8-2.8', 'M7.4 4.6l1.1-1.1a2.6 2.6 0 0 1 3.7 3.7l-1.1 1.1', 'M8.6 11.4l-1.1 1.1a2.6 2.6 0 0 1-3.7-3.7l1.1-1.1'];
 const LK_SIDE = { L: 'left', R: 'right' };
-const LK_TYPES = ['risk', 'rmi', 'group', 'threat', 'assumption', 'component'];
-const lkList = (t) => ({ component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups })[t];
+const LK_TYPES = ['risk', 'rmi', 'group', 'req', 'threat', 'assumption', 'component']; // req: the requirements workbook (04r-reqs.js)
+const lkList = (t) => ({ component: M.components, assumption: M.assumptions, threat: M.threats, risk: M.risks, rmi: M.rmis, group: M.groups, req: M.reqs })[t];
 const LK_SORT = {
   component: (a, b) => natCmp(a.name, b.name), threat: (a, b) => (a.num || 999) - (b.num || 999) || natCmp(a.id, b.id),
   risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id),
+  req: (a, b) => reqOrder(a, b),
 };
 /* “Hide not relevant” (on by default, as in Connections): not-relevant risks leave the lists, and threats whose risks are
    all not relevant; every other type keeps its objects; highlights ignore links through hidden risks */
@@ -4313,6 +4557,10 @@ function lkRelation(a, b, vis) {
   if ((p = pair('risk', 'rmi'))) {
     const [r, m] = p, occ = r.items.filter((i) => i.rmi === m);
     return occ.length ? { linked: true, text: r.id + ' lists ' + m.id + ' in its “RMI ID” cell (line ' + occ.map((o) => o.line).join(', ') + ').' } : { linked: false, text: r.id + ' does not list ' + m.id + ' in its “RMI ID” cell.' };
+  }
+  if ((p = pair('req', 'rmi'))) {
+    const [q, m] = p;
+    return q.rmis.includes(m) ? { linked: true, text: q.id + ' is linked to ' + m.id + '.' } : { linked: false, text: q.id + ' is not linked to ' + m.id + ': the requirements workbook has no links to mitigation items yet.' };
   }
   if ((p = pair('rmi', 'group'))) {
     const [m, g] = p;
@@ -4378,16 +4626,23 @@ function lkUsable(it, T) {
   return !r.err && !!r.ast && !lkCheck(r.ast, T, [it.name.toLowerCase()]);
 }
 
+/* width of a details window: dragged with its handle (or arrow keys), kept while the tab is open */
+const LK_DET_MIN = 260, LK_DET_MAX = 980, LK_DET_STEP = 24;
+
 VIEWS.linker = function () {
   const ui = state.ui.linker, SIDES = ['L', 'R'], other = (side) => (side === 'L' ? 'R' : 'L');
+  if (!ui.fold) ui.fold = { L: false, R: false };
+  if (!ui.detW) ui.detW = { L: 440, R: 440 };
   const bar = h('section.card.lk-bar', { id: 'lk-bar', 'aria-live': 'polite' });
-  const lisaCard = h('section.card.lk-lisa', { id: 'lk-lisa' }), libHost = h('div.lk-lib-host');
+  const lisaMini = h('span.lk-lisa-mini', { id: 'lk-lisa-mini' });
   const det = { L: h('div.lk-det-host', { id: 'lk-det-L' }), R: h('div.lk-det-host', { id: 'lk-det-R' }) };
   const rows = { L: h('div.lk-rows', { id: 'lk-rows-L' }), R: h('div.lk-rows', { id: 'lk-rows-R' }) };
   const counts = { L: h('span.count', { id: 'lk-count-L' }), R: h('span.count', { id: 'lk-count-R' }) };
   const ctl = { L: h('div.lk-ctl', { id: 'lk-ctl-L' }), R: h('div.lk-ctl', { id: 'lk-ctl-R' }) };
   const lrow = { L: h('div.lk-lq', { id: 'lk-lq-L' }), R: h('div.lk-lq', { id: 'lk-lq-R' }) };
-  const seq = { L: 0, R: 0 };
+  const sum = { L: h('span.lk-sum', { id: 'lk-sum-L' }), R: h('span.lk-sum', { id: 'lk-sum-R' }) };
+  const colHead = { L: h('span.lk-col-t'), R: h('span.lk-col-t') };
+  const seq = { L: 0, R: 0 }, libShown = { L: false, R: false };
 
   /* a click in the list starts a new details stack on that side; a link inside a window opens on top of it */
   const open = (side, o, fromList) => {
@@ -4398,11 +4653,37 @@ VIEWS.linker = function () {
   };
   const closeSide = (side) => { ui.open[side] = []; ui.linkMsg = false; drawDet(side); marks(); drawBar(); drawLq(other(side)); };
 
+  /* ---- the details windows, each as wide as its handle sets it ---- */
+  const handles = {};
+  const setW = (side, w) => {
+    ui.detW[side] = Math.round(Math.max(LK_DET_MIN, Math.min(LK_DET_MAX, w)));
+    det[side].style.width = ui.detW[side] + 'px';
+    handles[side].setAttribute('aria-valuenow', String(ui.detW[side]));
+  };
+  const handle = (side) => {
+    const el = h('div.lk-resize.lk-resize-' + LK_SIDE[side], { id: 'lk-resize-' + side, role: 'separator', tabindex: '0', 'aria-orientation': 'vertical',
+      'aria-label': 'Width of the ' + LK_SIDE[side] + ' details window', 'aria-valuemin': String(LK_DET_MIN), 'aria-valuemax': String(LK_DET_MAX),
+      tip: 'Drag to make the ' + LK_SIDE[side] + ' details window wider or narrower (or use ← →)' });
+    const grow = side === 'L' ? 1 : -1; // the left window grows to the right, the right one to the left
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('drag');
+      const x0 = e.clientX, w0 = ui.detW[side];
+      const move = (ev) => setW(side, w0 + grow * (ev.clientX - x0));
+      const up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+      el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); setW(side, ui.detW[side] + (e.key === 'ArrowRight' ? 1 : -1) * grow * LK_DET_STEP);
+    });
+    return (handles[side] = el);
+  };
   const drawDet = (side) => {
     const host = det[side], st = ui.open[side], o = lkTop(ui, side);
     clear(host);
-    host.parentNode && host.parentNode.classList.toggle('has-det', !!o);
+    handles[side].hidden = !o;
     if (!o) return;
+    setW(side, ui.detW[side]);
     const t = TYPES[o.type];
     const back = st.length > 1 ? h('button.icon-btn', { type: 'button', tip: 'Back', onclick: () => { st.pop(); ui.linkMsg = false; drawDet(side); marks(); drawBar(); drawLq(other(side)); } }, icon('back', 15)) : null;
     const close = h('button.icon-btn.lk-close', { type: 'button', tip: 'Close this window', onclick: () => closeSide(side) }, icon('close', 15));
@@ -4417,7 +4698,7 @@ VIEWS.linker = function () {
   for (const side of SIDES) {
     const f = ui.flt[side];
     apis[side] = {
-      idp: 'lk-' + side, type: () => ui.types[side], help: false, placeholder: null,
+      idp: 'lk-' + side, type: () => ui.types[side], help: false, placeholder: null, compact: true,
       getFocus: () => f.focus,
       setFocus: (expr, opts) => { f.focus = expr || null; f.draft = null; drawCtl(side); drawRows(side); if (opts && opts.refocus) { const q = document.getElementById('lk-' + side + (f.qOpen ? '-q' : '-q-mini')); if (q) q.focus(); } },
       redraw: () => { drawCtl(side); drawLib(); drawRows(side); }, controls: () => { drawCtl(side); drawLib(); },
@@ -4432,33 +4713,36 @@ VIEWS.linker = function () {
       evalFocus: (ast) => { const r = lkFilter(ast, ui.types[side]); return { hits: r.set ? [...r.set].map((o) => ({ a: { o } })) : [], error: r.error, matched: new Set(), hidden: [] }; },
       countText: (ev) => plural(ev.hits.length, TYPES[ui.types[side]].label.toLowerCase()),
       showLib: () => { for (const k of SIDES) ui.flt[k].libOpen = k === side; },
-      libTitle: () => ' — ' + LK_SIDE[side] + ' column, ' + TYPES[ui.types[side]].plural.toLowerCase(),
+      libTitle: () => ' — ' + TYPES[ui.types[side]].plural.toLowerCase(),
     };
   }
+  /* the filter, its tools and — when open — the search editor and the library of the column, all in its panel */
   const drawCtl = (side) => {
-    const f = ui.flt[side], api = apis[side];
-    api.placeholder = 'Filter: all ' + TYPES[ui.types[side]].plural.toLowerCase() + '…';
+    const f = ui.flt[side], api = apis[side], T = ui.types[side];
+    api.placeholder = 'Filter: all ' + TYPES[T].plural.toLowerCase() + '…';
+    libShown[side] = !!f.libOpen;
     fill(ctl[side],
-      h('div.lk-tools',
-        h('button.btn.sm', { type: 'button', id: 'lk-' + side + '-new-filter', tip: 'New content filter on an attribute of the ' + TYPES[ui.types[side]].plural.toLowerCase() + ' (errors and warnings included)', onclick: () => filterDialog(null, api) }, icon('plus', 13), 'Content filter'),
-        h('button.btn.sm.lib-btn' + (f.libOpen ? '.on' : ''), { type: 'button', id: 'lk-' + side + '-lib-btn', 'aria-expanded': String(!!f.libOpen), tip: 'Filters and saved searches of ' + TYPES[ui.types[side]].plural.toLowerCase() + ': combine them with AND, OR and NOT',
-          onclick: () => { const on = !f.libOpen; for (const k of SIDES) ui.flt[k].libOpen = false; f.libOpen = on; drawCtl('L'); drawCtl('R'); drawLib(); } }, icon('filter', 13), 'Filters', h('span.count', searchLib.items.filter((x) => lkUsable(x, ui.types[side])).length))),
-      flowSearchMini(f, api),
+      h('div.lk-ctl-top',
+        h('button.btn.sm', { type: 'button', id: 'lk-' + side + '-new-filter', tip: 'New content filter on an attribute of the ' + TYPES[T].plural.toLowerCase() + ' (errors and warnings included)', onclick: () => filterDialog(null, api) }, icon('plus', 13), 'Content filter'),
+        h('button.btn.sm.lib-btn' + (f.libOpen ? '.on' : ''), { type: 'button', id: 'lk-' + side + '-lib-btn', 'aria-expanded': String(!!f.libOpen), tip: 'Filters and saved searches of ' + TYPES[T].plural.toLowerCase() + ': combine them with AND, OR and NOT',
+          onclick: () => { const on = !f.libOpen; for (const k of SIDES) ui.flt[k].libOpen = false; f.libOpen = on; drawCtl('L'); drawCtl('R'); } }, icon('filter', 13), 'Filters', h('span.count', searchLib.items.filter((x) => lkUsable(x, T)).length)),
+        flowSearchMini(f, api)),
       f.focus ? flowFocusBar(f, api) : null,
-      f.qOpen ? flowSearchRow(f, api) : null);
+      f.qOpen ? flowSearchRow(f, api) : null,
+      f.libOpen ? flowLibrary(f, api) : null);
+    drawSum(side);
   };
-  const drawLib = () => {
-    const side = SIDES.find((k) => ui.flt[k].libOpen);
-    fill(libHost, side ? flowLibrary(ui.flt[side], apis[side]) : null);
-  };
+  /* the library is shown in the panel of one column at a time: redraw the panels whose library appeared or went */
+  const drawLib = () => { for (const k of SIDES) if (libShown[k] !== !!ui.flt[k].libOpen || ui.flt[k].libOpen) drawCtl(k); };
 
   /* ---- step 2: MiniLisa, on what the filter kept ---- */
   const drawLq = (side) => {
     const lq = ui.lq[side], o2 = lkTop(ui, other(side)), T = ui.types[side];
     const inp = h('input', { type: 'search', id: 'lk-' + side + '-lisa', value: lq.text, placeholder: 'MiniLisa — words or a question…', 'aria-label': 'MiniLisa search in the ' + LK_SIDE[side] + ' column',
       spellcheck: 'false', autocomplete: 'off',
-      oninput: debounce((e) => { lq.text = e.target.value; lq.sim = null; drawRows(side); }, 350),
-      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); lq.text = e.target.value; lq.sim = null; drawRows(side); } } });
+      /* late input events are ignored: the field was replaced (e.g. “Similar to” was clicked meanwhile) or Enter already searched this text */
+      oninput: debounce((e) => { if (!e.target.isConnected || (e.target.value === lq.text && !lq.sim)) return; lq.text = e.target.value; lq.sim = null; drawRows(side); drawSum(side); }, 350),
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); lq.text = e.target.value; lq.sim = null; drawRows(side); drawSum(side); } } });
     const sim = h('button.btn.sm.lk-sim', { type: 'button', id: 'lk-' + side + '-sim', disabled: !o2,
       tip: o2 ? 'Find ' + TYPES[T].plural.toLowerCase() + ' similar to ' + objLabel(o2) + ' (open in the ' + LK_SIDE[other(side)] + ' window): MiniLisa searches with its text, among what the filter of this column keeps' : 'Open an object in the ' + LK_SIDE[other(side)] + ' window first',
       onclick: () => { lq.sim = o2; lq.text = ''; drawLq(side); drawRows(side); } }, icon('lisa', 13), o2 ? 'Similar to ' + objLabel(o2) : 'Similar to…');
@@ -4466,18 +4750,37 @@ VIEWS.linker = function () {
       lq.sim ? h('span.lk-simchip', { id: 'lk-' + side + '-simchip' }, icon('lisa', 13), 'Similar to ', chip(lq.sim), h('button.icon-btn.sm', { type: 'button', tip: 'Stop the similarity search', onclick: () => { lq.sim = null; drawLq(side); drawRows(side); } }, icon('close', 11)))
         : h('label.searchbox.lk-lisa-q', icon('lisa', 14), inp),
       lq.sim ? null : sim);
+    drawSum(side);
   };
   const query = (side) => { const lq = ui.lq[side]; return lq.sim ? lisaText(lq.sim) : lq.text.trim(); };
 
+  /* ---- the panel of a column: folded, it shows one line with what is applied ---- */
+  const panel = {};
+  const drawSum = (side) => {
+    const f = ui.flt[side], lq = ui.lq[side], p = panel[side];
+    if (!p) return;
+    p.classList.toggle('folded', !!ui.fold[side]);
+    const fb = p.querySelector('.lk-fold'); if (fb) { fb.setAttribute('aria-expanded', String(!ui.fold[side])); fb.dataset.tip = ui.fold[side] ? 'Show the filter and MiniLisa of this column' : 'Fold: show only what is applied'; }
+    fill(sum[side], h('span', { tip: f.focus ? exprToText(f.focus) : '' }, icon('filter', 12), f.focus ? exprToText(f.focus) : 'no filter'),
+      lq.sim || lq.text.trim() ? h('span', icon('lisa', 12), lq.sim ? 'similar to ' + objLabel(lq.sim) : '“' + truncate(lq.text.trim(), 40) + '”') : null);
+  };
+  const makePanel = (side) => {
+    const typeSel = selectBox(side === 'L' ? 'Left' : 'Right', LK_TYPES.map((t) => ({ value: t, label: TYPES[t].plural })), ui.types[side],
+      (v) => { ui.types[side] = v; const f = ui.flt[side]; f.focus = null; f.draft = null; f.qOpen = false; drawCtl(side); drawLib(); drawLq(side); drawCol(side); drawRows(side); }, true);
+    typeSel.classList.add('lk-type'); typeSel.querySelector('select').id = 'lk-type-' + side; typeSel.setAttribute('data-tip', 'Object type of the ' + LK_SIDE[side] + ' column (changing it clears the filter of the column)');
+    const fold = h('button.icon-btn.sm.lk-fold', { type: 'button', id: 'lk-fold-' + side, 'aria-controls': 'lk-panel-b-' + side, onclick: () => { ui.fold[side] = !ui.fold[side]; drawSum(side); } }, icon('chevron', 13));
+    return (panel[side] = h('section.card.lk-panel.lk-panel-' + LK_SIDE[side], { id: 'lk-panel-' + side },
+      h('header.lk-panel-h', fold, h('span.lk-panel-side', LK_SIDE[side] + ' column'), typeSel, sum[side]),
+      h('div.lk-panel-b', { id: 'lk-panel-b-' + side }, ctl[side], lrow[side])));
+  };
+  const drawCol = (side) => { const T = ui.types[side]; fill(colHead[side], icon(TYPES[T].icon, 14), TYPES[T].plural); };
+
   const rowEl = (side, o, hit, n) => {
     const T = o.type, title = objTitle(o);
-    const why = hit ? [hit.kw ? 'words (keyword rank ' + hit.kw.rank + ')' : null, hit.sem ? 'meaning (rank ' + hit.sem.rank + ', cosine ' + hit.sem.cos.toFixed(3) + ')' : null].filter(Boolean).join(' and ') : '';
-    const el = h('button.lk-row.t-' + T + (o.notRelevant ? '.nr' : ''), {
-      type: 'button', tip: TYPES[T].label + ' ' + objLabel(o) + (title ? '\n' + truncate(title, 200) : '') + (hit ? '\nMiniLisa #' + n + ': found by ' + why : '') + '\nClick: details in the ' + LK_SIDE[side] + ' window',
-      onclick: () => open(side, o, true),
-    }, hit ? h('span.lk-rank', '#' + n) : null, icon(TYPES[T].icon, 13), h('span.lk-row-id', objLabel(o)), T !== 'component' ? h('span.lk-row-t', title || '') : null,
-      hit ? h('span.lk-why', hit.kw ? h('b', { tip: 'Found by words (BM25)' }, 'W') : null, hit.sem ? h('b', { tip: 'Found by meaning (cosine similarity)' }, 'M') : null) : null,
-      o.notRelevant ? nrTag(o) : null, T === 'risk' ? pill(o.residual, 'Risk index after treatment') : null, o.issues.some((i) => i.cat !== 'warning') ? h('i.fnode-err') : null);
+    const el = h('button.lk-row.t-' + T + (o.notRelevant ? '.nr' : ''), { type: 'button', 'aria-label': TYPES[T].label + ' ' + objLabel(o) + (title ? ': ' + truncate(title, 120) : ''), onclick: () => open(side, o, true) },
+      hit ? h('span.lk-rank', '#' + n) : null, icon(TYPES[T].icon, 13), h('span.lk-row-id', objLabel(o)), T !== 'component' ? h('span.lk-row-t', title || '') : null,
+      hit ? h('span.lk-why', hit.kw ? h('b', 'W') : null, hit.sem ? h('b', 'M') : null) : null,
+      o.notRelevant ? nrTag(o) : null, T === 'risk' ? pill(o.residual) : null, o.issues.some((i) => i.cat !== 'warning') ? h('i.fnode-err') : null);
     el._lkObj = o;
     return el;
   };
@@ -4486,6 +4789,7 @@ VIEWS.linker = function () {
     const all = lkPool(ui, T).slice().sort(LK_SORT[T] || ((a, b) => natCmp(a.id, b.id)));
     const fr = lkFilter(f.focus, T);
     if (fr.error) { counts[side].textContent = '–'; fill(host, emptyState('The filter cannot be used', fr.error)); return; }
+    if (T === 'req' && !RQ.model) { counts[side].textContent = '0'; fill(host, h('div.lk-noreq', emptyState('No requirements workbook open', 'Open the Excel file with the requirement sheets (“' + REQ_PREFIX + ' …”). It is only read.'), h('p', h('button.btn', { type: 'button', id: 'lk-' + side + '-req-open', onclick: pickReqFile }, icon('req', 14), 'Open requirements…')))); return; }
     const kept = fr.set ? all.filter((o) => fr.set.has(o)) : all, q = query(side);
     if (!q) {
       counts[side].textContent = fr.set ? kept.length + ' / ' + all.length : String(all.length);
@@ -4500,7 +4804,7 @@ VIEWS.linker = function () {
     counts[side].textContent = res.hits.length + ' / ' + kept.length;
     counts[side].setAttribute('data-tip', res.hits.length + ' found by MiniLisa among ' + plural(kept.length, TYPES[T].label.toLowerCase()) + (fr.set ? ' kept by the filter' : ''));
     fill(host, h('div.lk-found', { id: 'lk-found-' + side }, icon('lisa', 12), plural(res.hits.length, 'result') + ' by relevance among ' + (fr.set ? 'the ' + kept.length + ' kept by the filter' : 'all ' + kept.length + ' ' + TYPES[T].plural.toLowerCase())
-      + ' · ' + (res.meaning ? 'words + meaning' : 'words only (load the models folder for meaning)')),
+      + ' · ' + (res.meaning ? 'words + meaning' : 'words only (load the models folder in Settings for meaning)') + ' · W = words, M = meaning'),
       res.hits.length ? res.hits.map((x, i) => rowEl(side, x.o, x, i + 1)) : h('div.muted.small.lk-none', 'MiniLisa found nothing' + (fr.set ? ' among the objects the filter keeps.' : '.')));
     marks();
   };
@@ -4533,72 +4837,40 @@ VIEWS.linker = function () {
       ui.linkMsg ? h('p.note.warn.lk-msg', { id: 'lk-msg', role: 'status' }, icon('warning', 12), 'Linking does not work yet: it writes to the workbook, and the write version of the app is still in development. Nothing was changed.') : null);
   };
 
-  /* MiniLisa status: keyword search always; meaning-based search once the models folder is loaded */
+  /* MiniLisa: one line of status here (the models folder and the saved index are on the Settings page) */
   let lastStatus = lisa.status;
-  const drawLisa = () => {
-    const st = lisa.status, n = lisa.docs.length || 0;
-    const state2 = st === 'ready' ? [icon('check', 12), h('b', 'Meaning-based search ready'), h('span.muted', ' · models folder “' + lisa.dirName + '”')]
-      : st === 'indexing' ? [h('span.lk-spin'), h('b', 'Indexing for meaning… '), h('span.muted', lisa.done + ' / ' + n + ' objects'), h('progress', { max: String(n || 1), value: String(lisa.done) })]
-      : st === 'checking' || st === 'loading' ? [h('span.lk-spin'), h('span', lisa.msg)]
-      : st === 'error' ? [icon('warning', 12), h('span.lk-err', lisa.msg)]
-      : [h('span.muted', 'Meaning-based search: not loaded.')];
-    fill(lisaCard, h('div.lk-lisa-h', icon('lisa', 15), h('b', 'MiniLisa'), h('span.muted.small', 'keyword search (BM25) always; meaning-based search (multilingual-e5-small) with the models folder; results fused by rank. Runs in this tab, nothing leaves it.')),
-      h('div.lk-lisa-s', { id: 'lk-lisa-status', data: { status: st } }, state2, h('span.spacer'),
-        h('button.btn.sm', { type: 'button', id: 'lk-load-models', disabled: st === 'checking' || st === 'loading', tip: 'Choose MiniLisa’s models folder (“modelos”, with busqueda/ and runtime/). It is only read; the engine and the model are used only if they are the expected versions (SHA-256).', onclick: () => lisaPickFolder() },
-          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')),
-      drawIdx());
-  };
-  /* the saved index: where it is kept, and what was reused / computed */
-  const drawIdx = () => {
-    const root = saveRoot('index'), where = root ? '“' + (root.name || 'chosen folder') + '/' + SAVE_DIR + '”' : null;
-    const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
-    const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
-      : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
-      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name), h('span.muted', what)];
-    return h('div.lk-lisa-s.lk-idx', { id: 'lk-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
-      lisa.idxNote ? h('span.lk-err', { id: 'lk-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
-      h('button.btn.sm', { type: 'button', id: 'lk-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
-        onclick: () => chooseSaveFolder(() => { lisaNotify(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), root ? 'Change index folder…' : 'Save the index…'));
-  };
+  const drawLisa = () => fill(lisaMini, icon('lisa', 13), 'MiniLisa: ', h('b', lisaStatusText()),
+    lisa.status === 'ready' ? null : h('a.lk-set-link', { href: '#/settings', tip: 'Load the models folder for the meaning-based search' }, 'Settings'));
   const onLisa = () => {
-    if (!lisaCard.isConnected) { lisa.listeners.delete(onLisa); return; }
+    if (!lisaMini.isConnected) { lisa.listeners.delete(onLisa); return; }
     drawLisa();
     if (lisa.status !== lastStatus) { const was = lastStatus; lastStatus = lisa.status; if (lisa.status === 'ready' || was === 'ready') for (const s2 of SIDES) if (query(s2)) drawRows(s2); }
   };
   lisa.listeners.add(onLisa);
 
-  const column = (side) => {
-    const typeSel = selectBox(side === 'L' ? 'Left' : 'Right', LK_TYPES.map((t) => ({ value: t, label: TYPES[t].plural })), ui.types[side],
-      (v) => { ui.types[side] = v; const f = ui.flt[side]; f.focus = null; f.draft = null; f.qOpen = false; drawCtl(side); drawLib(); drawLq(side); drawRows(side); }, true);
-    typeSel.classList.add('lk-type'); typeSel.querySelector('select').id = 'lk-type-' + side; typeSel.setAttribute('data-tip', 'Object type of the ' + LK_SIDE[side] + ' column (changing it clears the filter of the column)');
-    return h('section.lk-col.lk-col-' + LK_SIDE[side], h('div.lk-col-h', typeSel, counts[side]), ctl[side], lrow[side], rows[side]);
-  };
-  const half = (side) => h('div.lk-half.lk-half-' + LK_SIDE[side] + (lkTop(ui, side) ? '.has-det' : ''), side === 'L' ? [det.L, column('L')] : [column('R'), det.R]);
-
-  const banner = h('div.lk-dev', { id: 'lk-dev', role: 'note' }, icon('warning', 15), h('div',
-    h('b', 'In development. '), 'This page is a first version and may change.',
-    h('ul',
-      h('li', h('b', 'Linking does not work yet: '), 'it needs to write to the workbook, and the write version of the app is in development. The Link button only explains this; nothing is changed.'),
-      h('li', h('b', 'Finding objects: '), 'each column can be filtered like in Connections, then searched with MiniLisa — only among what the filter keeps.'))));
+  const column = (side) => h('section.lk-col.lk-col-' + LK_SIDE[side], h('div.lk-col-h', colHead[side], counts[side]), rows[side]);
   const nrSlot = h('div.ctl.nr-slot');
   const drawNR = () => {
     const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;
     fill(nrSlot, nrToggle(ui, 'hideNR', plural(nrR, 'risk') + ', ' + plural(nrT, 'threat') + ' hidden', () => { drawNR(); for (const s2 of SIDES) drawRows(s2); }));
   };
   drawNR();
-  const head = viewHead(['Linker helper ', h('span.tag.dev', { tip: 'In development' }, 'in development')],
-    'Two columns side by side; choose the object type of each. An object opened from the left column shows its details in a window on the left, one from the right column on the right — so two details are open at the same time to compare them. Links inside a window open in the same window.', nrSlot);
-  const view = h('div.view.lk-view', head, banner, lisaCard, bar, libHost, h('div.lk-main', half('L'), half('R')));
+  const head = viewHead(['Linker ', h('span.tag.dev', { tip: 'In development: linking does not write to the workbook yet' }, 'in development')],
+    'Choose what each column lists, filter it and search it with MiniLisa; open an object of each side to compare them in the details windows (drag their edge to make them wider).', [lisaMini, nrSlot]);
+  const view = h('div.view.lk-view', head,
+    h('div.lk-find', makePanel('L'), makePanel('R')), bar,
+    h('div.lk-main', det.L, handle('L'), column('L'), column('R'), handle('R'), det.R));
   lisaIndex(); drawLisa();
-  for (const side of SIDES) { drawCtl(side); drawLq(side); drawDet(side); drawRows(side); }
-  drawLib(); drawBar();
+  for (const side of SIDES) { drawCol(side); drawCtl(side); drawLq(side); drawDet(side); drawRows(side); }
+  drawBar();
   return view;
 };
 
 /* ---------------------------------------------------------------------------
  * 07s-workspaces.js — Workspaces: named sets of the files a user works with, to open them again with one click.
- * A workspace keeps ONLY the browser's access (File System Access handles) to the risk analysis workbook and to the
- * MiniLisa models folder (both read only) and to the folder chosen for the search index (read and write, 07w-write.js),
+ * A workspace keeps ONLY the browser's access (File System Access handles) to the risk analysis workbook, to the
+ * requirements workbook (04r-reqs.js) and to the MiniLisa models folder (all read only) and to the folder chosen for
+ * the search index (read and write, 07w-write.js),
  * with their names — never their content, never other state. It is kept
  * in this browser's IndexedDB (database “rre-workspaces”), written only when the user clicks Save / Update / Rename /
  * Delete (wsPut / wsDel: the only writes to browser storage besides the theme). Opening asks the browser for read
@@ -4630,9 +4902,10 @@ const wsPut = (rec) => wsWrite((st) => st.put(rec));
 const wsDel = (id) => wsWrite((st) => st.delete(id));
 
 /** What the current session would save: the workbook (needs the browser's access, i.e. opened with Open… or dropped),
-    the models folder and the folder chosen for the search index. */
+    the requirements workbook (opened with Requirements…), the models folder and the folder chosen for the search index. */
 function wsCurrent() {
-  return { workbook: M && state.handle ? { name: M.file.name, handle: state.handle } : null, models: lisa.dir && lisa.model ? { name: lisa.dirName, handle: lisa.dir } : null,
+  return { workbook: M && state.handle ? { name: M.file.name, handle: state.handle } : null, reqs: RQ.model && RQ.handle ? { name: RQ.model.file.name, handle: RQ.handle } : null,
+    models: lisa.dir && lisa.model ? { name: lisa.dirName, handle: lisa.dir } : null,
     save: save.dir ? { name: save.dir.name || 'chosen folder', handle: save.dir } : null };
 }
 async function wsOpen(rec) {
@@ -4645,13 +4918,20 @@ async function wsOpen(rec) {
   try { await allow(rec.workbook.handle, 'the workbook “' + rec.workbook.name + '”'); }
   catch (e) { toast('Workspace “' + rec.name + '” not opened: ' + (e && e.message ? e.message : e) + '. Click Open again to allow it.', 'error'); return false; }
   const missing = [];
-  let models = rec.models, saveOk = false;
+  let models = rec.models, reqs = rec.reqs || null, saveOk = false;
+  if (reqs) { try { await allow(reqs.handle, 'the requirements workbook “' + reqs.name + '”'); } catch (e) { missing.push('the requirements workbook “' + reqs.name + '”'); reqs = null; } }
   if (models) { try { await allow(models.handle, 'the models folder “' + models.name + '”'); } catch (e) { missing.push('the models folder “' + models.name + '”'); models = null; } }
   if (rec.save) { try { await reuseSaveFolder(rec.save.handle); saveOk = true; } catch (e) { missing.push('the index folder “' + rec.save.name + '”'); } }
   let file;
   try { file = await rec.workbook.handle.getFile(); } catch (e) { toast('The workbook “' + rec.workbook.name + '” of workspace “' + rec.name + '” could not be read (moved, renamed or deleted?): ' + (e && e.message ? e.message : e), 'error'); return false; }
+  if (!rec.reqs && RQ.model) { RQ.file = null; RQ.handle = null; RQ.hash = ''; RQ.model = null; } // a workspace without requirements: none open
   await loadFile(file, rec.workbook.handle); // the index folder is set before, so the saved index is read and reused
   if (state.file !== file) return false; // loadFile reported the problem
+  if (reqs) {
+    let rf = null;
+    try { rf = await reqs.handle.getFile(); } catch (e) { missing.push('the requirements workbook “' + reqs.name + '” (moved, renamed or deleted?)'); }
+    if (rf && !(await loadReqFile(rf, reqs.handle))) missing.push('the requirements workbook “' + reqs.name + '” (not read)');
+  }
   state.ws = { id: rec.id, name: rec.name };
   toast('Workspace “' + rec.name + '” opened' + (models ? ': loading the search model from “' + models.name + '”' + (saveOk ? ' with the saved index' : '') + '…' : '.')
     + (missing.length ? ' Not allowed: ' + missing.join(' and ') + ' — click Open again to allow ' + (missing.length > 1 ? 'them' : 'it') + '.' : ''), missing.length ? 'error' : undefined);
@@ -4669,7 +4949,7 @@ function wsNameDialog(title, value, names, okLabel, onOk) {
   const d = openDialog(title, h('div', h('label.fieldbox', h('span', 'Name'), inp), err, h('div.dialog-actions', h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel'), ok)));
   check(); setTimeout(() => inp.focus(), 0);
 }
-const wsWhat = (src) => { const l = [src.workbook ? 'workbook “' + src.workbook.name + '”' : null, src.models ? 'models folder “' + src.models.name + '”' : null, src.save ? 'index folder “' + src.save.name + '”' : null].filter(Boolean); return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(''); };
+const wsWhat = (src) => { const l = [src.workbook ? 'workbook “' + src.workbook.name + '”' : null, src.reqs ? 'requirements workbook “' + src.reqs.name + '”' : null, src.models ? 'models folder “' + src.models.name + '”' : null, src.save ? 'index folder “' + src.save.name + '”' : null].filter(Boolean); return l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l.join(''); };
 async function wsSaveNew(after) {
   const cur = wsCurrent();
   if (!cur.workbook) { toast('Open the workbook with “Open…” (or drop it on the page) so the browser can open it again from a workspace.', 'error'); return; }
@@ -4704,13 +4984,13 @@ function wsDelete(rec, after) {
     toast('Workspace “' + rec.name + '” deleted.'); if (after) after();
   });
 }
-/** One saved workspace: name, its files and the actions (open, and on the Workspaces page: update, rename, delete). */
+/** One saved workspace: name, its files and the actions (open, and on the Settings page: update, rename, delete). */
 function wsRow(rec, full, redraw) {
   const cur = state.ws && state.ws.id === rec.id;
   return h('div.ws-row' + (cur ? '.cur' : ''), { data: { id: rec.id } },
     h('span.ws-ico', icon('workspace', 16)),
     h('div.ws-main', h('b.ws-name', rec.name, cur ? h('span.tag', 'current') : null),
-      h('span.ws-files', h('span', { tip: 'Risk analysis workbook' }, icon('file', 12), rec.workbook.name), rec.models ? h('span', { tip: 'MiniLisa models folder' }, icon('folder', 12), rec.models.name) : h('span.muted', 'no models folder'),
+      h('span.ws-files', h('span', { tip: 'Risk analysis workbook' }, icon('file', 12), rec.workbook.name), rec.reqs ? h('span', { tip: 'Requirements workbook' }, icon('req', 12), rec.reqs.name) : null, rec.models ? h('span', { tip: 'MiniLisa models folder' }, icon('folder', 12), rec.models.name) : h('span.muted', 'no models folder'),
         rec.save ? h('span', { tip: 'Folder of the saved search index (“' + SAVE_DIR + '”)' }, icon('lisa', 12), rec.save.name) : h('span.muted', 'no index folder')),
       h('span.muted.small', 'saved ' + fmtTime(new Date(rec.updated)))),
     h('div.ws-act',
@@ -4727,29 +5007,99 @@ function wsRecent() {
   return host;
 }
 
-VIEWS.workspaces = function () {
-  const body = h('div.ws-body');
-  const head = viewHead('Workspaces', 'Save the files you work with — the risk analysis workbook, the MiniLisa models folder and the folder of the saved search index — and open them again with one click.');
+/** The workspaces part of the Settings page (07t-settings.js): the current session and the saved workspaces. The models
+    folder and the index folder are chosen in the MiniLisa card of the same page. */
+function wsPanel() {
+  const body = h('div.ws-body', { id: 'ws-panel' });
   const draw = async () => {
     if (!wsSupported()) { fill(body, emptyState('Workspaces need Chrome or Edge', 'Only Chromium browsers can keep access to files between sessions.')); return; }
     const list = await wsAll().catch(() => []), cur = wsCurrent(), curRec = state.ws && list.find((w) => w.id === state.ws.id);
     fill(body,
-      h('p.note', icon('lock', 12), 'Kept in this browser only: the name of each workspace and the browser’s access to its files and folders — never their content and no other settings. Saved only when you click Save or Update. Opening a workspace asks the browser for permission again: to read the workbook and the models folder, and to write the search index into its folder.'),
+      h('p.note', icon('lock', 12), 'Kept in this browser only: the name of each workspace and the browser’s access to its files and folders — never their content and no other settings. Saved only when you click Save or Update. Opening a workspace asks the browser for permission again: to read the workbooks and the models folder, and to write the search index into its folder.'),
       h('section.card.box.ws-cur',
         h('header.box-head', h('div', h('h2', 'Current session'), h('p', curRec ? 'Opened from workspace “' + curRec.name + '”' : 'Not saved as a workspace'))),
         h('div.fields',
           field('Workbook', M ? [h('span', M.file.name), cur.workbook ? null : h('span.tag.bad', { tip: 'The browser has no access to this file: open it with “Open…” (or drop it on the page) to save it in a workspace' }, 'opened without file access')] : null),
-          field('Models folder', lisa.dir ? [h('span', lisa.dirName), lisa.model ? null : h('span.tag.bad', 'not loaded')] : [h('span.muted', 'not loaded'), h('button.btn.sm', { type: 'button', onclick: () => lisaPickFolder().then(draw) }, icon('folder', 13), 'Load models folder…')]),
-          field('Index folder', save.dir ? [h('span', (save.dir.name || 'chosen folder') + ' / ' + SAVE_DIR)] : [h('span.muted', 'not chosen — the search index is computed again in every session'),
-            h('button.btn.sm', { type: 'button', id: 'ws-save-index', tip: 'Keep the search index in the workbook’s folder (it is as confidential as the workbook)', onclick: () => chooseSaveFolder(() => { draw(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), 'Save the index…')])),
+          field('Requirements workbook', RQ.model ? [h('span', RQ.model.file.name), cur.reqs ? null : h('span.tag.bad', { tip: 'The browser has no access to this file: open it with “Requirements…” to save it in a workspace' }, 'opened without file access')]
+            : M ? [h('span.muted', 'none'), h('button.btn.sm', { type: 'button', id: 'ws-req-open', onclick: () => pickReqFile() }, icon('req', 13), 'Open requirements…')] : null),
+          field('Models folder', lisa.dir ? [h('span', lisa.dirName), lisa.model ? null : h('span.tag.bad', 'not loaded')] : h('span.muted', 'not loaded (MiniLisa, above)')),
+          field('Index folder', save.dir ? h('span', (save.dir.name || 'chosen folder') + ' / ' + SAVE_DIR) : h('span.muted', 'not chosen (MiniLisa, above) — the search index is computed again in every session'))),
         h('div.ws-cur-act',
           h('button.btn.primary', { type: 'button', id: 'ws-save', disabled: !cur.workbook, tip: cur.workbook ? 'Save the ' + wsWhat(cur) + ' as a new workspace' : 'Open the workbook with “Open…” first', onclick: () => wsSaveNew(draw) }, icon('plus', 13), 'Save as new workspace…'),
           curRec ? h('button.btn', { type: 'button', id: 'ws-update-cur', disabled: !cur.workbook, onclick: () => wsUpdate(curRec, draw) }, 'Update “' + curRec.name + '”') : null)),
-      h('h2.list-title', 'Saved workspaces ', h('span.count', list.length)),
-      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and the models folder in the Linker helper), then click “Save as new workspace…”.'));
+      h('h3.list-title', 'Saved workspaces ', h('span.count', list.length)),
+      list.length ? h('div.ws-list', { id: 'ws-list' }, list.map((w) => wsRow(w, true, draw))) : emptyState('No workspaces yet', 'Open a workbook (and load the models folder above), then click “Save as new workspace…”.'));
   };
+  body._redraw = draw;
   draw();
-  return h('div.view', head, body);
+  return body;
+}
+
+/* ---------------------------------------------------------------------------
+ * 07t-settings.js — the Settings page: the MiniLisa search (models folder, folder of the saved search index, status)
+ * and the workspaces (07s-workspaces.js). Nothing here is stored by itself: the models folder is only read, the index
+ * is written through safeWrite (07w-write.js), workspaces through wsWrite.
+ * ------------------------------------------------------------------------- */
+
+ICONS.settings = ['M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4z',
+  'M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M3.5 12.5l1.1-1.1M11.4 4.6l1.1-1.1', 'M8 4.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z'];
+
+/** Short status of MiniLisa, for the Linker header (the full card is on the Settings page). */
+function lisaStatusText() {
+  const st = lisa.status;
+  return st === 'ready' ? 'words + meaning' : st === 'indexing' ? 'indexing for meaning… ' + lisa.done + ' / ' + (lisa.docs.length || 0)
+    : st === 'checking' || st === 'loading' ? 'loading the model…' : st === 'error' ? 'words only (the models folder was refused)' : 'words only';
+}
+
+/** The MiniLisa card: status, models folder, and the folder of the saved search index. Redraws itself on every status change. */
+function lisaCard() {
+  const card = h('section.card.lk-lisa', { id: 'set-lisa' });
+  const drawIdx = () => {
+    const root = saveRoot('index'), where = root ? '“' + (root.name || 'chosen folder') + '/' + SAVE_DIR + '”' : null;
+    const what = lisa.status === 'ready' && lisa.docs.length ? ' · ' + plural(lisa.reused, 'vector') + ' reused, ' + lisa.computed + ' computed' : '';
+    const text = !root ? [h('span.muted', 'Search index: kept in this tab only (computed again next time).')]
+      : !lisa.saved ? [h('span', 'Search index: kept in ' + where + (lisa.status === 'ready' || lisa.status === 'indexing' ? '' : ' (once the models folder is loaded)') + '.')]
+      : [icon('check', 12), h('span', 'Search index ' + (lisa.saved.fresh ? 'saved' : 'up to date') + ' in ' + where + ': '), h('code.lk-idx-name', lisa.saved.name),
+        lisa.savedReq ? [h('span', { tip: 'The requirements have their own index file (requirements workbook)' }, ' + requirements: '), h('code.lk-idx-name', { id: 'set-idx-req' }, lisa.savedReq.name)] : null, h('span.muted', what)];
+    return h('div.lk-lisa-s.lk-idx', { id: 'set-idx-status', data: { saved: lisa.saved ? (lisa.saved.fresh ? 'fresh' : 'current') : root ? 'pending' : 'memory' } }, text,
+      lisa.idxNote ? h('span.lk-err', { id: 'set-idx-note' }, icon('warning', 12), lisa.idxNote) : null, h('span.spacer'),
+      h('button.btn.sm', { type: 'button', id: 'set-save-index', tip: 'Keep the search index in the workbook’s folder, so it is not computed again next time. It is as confidential as the workbook.',
+        onclick: () => chooseSaveFolder(() => { lisaNotify(); if (lisa.status === 'ready') lisaPersist(); }) }, icon('folder', 13), root ? 'Change index folder…' : 'Save the index…'));
+  };
+  const draw = () => {
+    const st = lisa.status, n = lisa.docs.length || 0;
+    const state2 = st === 'ready' ? [icon('check', 12), h('b', 'Meaning-based search ready'), h('span.muted', ' · models folder “' + lisa.dirName + '”')]
+      : st === 'indexing' ? [h('span.lk-spin'), h('b', 'Indexing for meaning… '), h('span.muted', lisa.done + ' / ' + n + ' objects'), h('progress', { max: String(n || 1), value: String(lisa.done) })]
+      : st === 'checking' || st === 'loading' ? [h('span.lk-spin'), h('span', lisa.msg)]
+      : st === 'error' ? [icon('warning', 12), h('span.lk-err', lisa.msg)]
+      : [h('span.muted', 'Meaning-based search: not loaded.')];
+    fill(card, h('div.lk-lisa-h', icon('lisa', 15), h('b', 'MiniLisa'), h('span.muted.small', 'search of the Linker: keywords (BM25) always; meaning (multilingual-e5-small) with the models folder; results fused by rank. Runs in this tab, nothing leaves it.')),
+      h('div.lk-lisa-s', { id: 'set-lisa-status', data: { status: st } }, state2, h('span.spacer'),
+        h('button.btn.sm', { type: 'button', id: 'set-load-models', disabled: st === 'checking' || st === 'loading', tip: 'Choose MiniLisa’s models folder (“modelos”, with busqueda/ and runtime/). It is only read; the engine and the model are used only if they are the expected versions (SHA-256).', onclick: () => lisaPickFolder() },
+          icon('folder', 13), lisa.dirName ? 'Change models folder…' : 'Load models folder…')),
+      drawIdx());
+  };
+  const onLisa = () => { if (!card.isConnected) { lisa.listeners.delete(onLisa); return; } draw(); };
+  lisa.listeners.add(onLisa);
+  lisaIndex(); draw();
+  return card;
+}
+
+VIEWS.settings = function () {
+  const ws = wsPanel();
+  /* the workspaces show the models and index folders: redrawn when MiniLisa changes */
+  let last = '';
+  const onLisa = () => {
+    if (!ws.isConnected) { lisa.listeners.delete(onLisa); return; }
+    const k = lisa.status + '|' + lisa.dirName + '|' + (save.dir ? save.dir.name : ''); // not on every progress step
+    if (k !== last) { last = k; if (ws._redraw) ws._redraw(); }
+  };
+  lisa.listeners.add(onLisa);
+  return h('div.view.set-view',
+    viewHead('Settings', 'The search of the Linker (MiniLisa: models folder and saved index) and the workspaces that open your files again with one click.'),
+    h('h2.set-title', { id: 'set-search' }, icon('lisa', 16), 'Search (MiniLisa)'), lisaCard(),
+    h('h2.set-title', { id: 'set-workspaces' }, icon('workspace', 16), 'Workspaces'),
+    h('p.muted.small', 'Save the files you work with — the risk analysis workbook, the requirements workbook, the MiniLisa models folder and the folder of the saved search index — and open them again with one click.'), ws);
 };
 
 /* ---------------------------------------------------------------------------
@@ -4758,6 +5108,7 @@ VIEWS.workspaces = function () {
  *   baselines/    exact copies of the workbook (.xlsx) at a point in time            — write mode only
  *   change-logs/  one JSON per baseline: who, when, what changed since the previous   — write mode only
  *   <workbook>.<time>.rre-index.json  the MiniLisa search index of that workbook   — also in read-only mode
+ *   <requirements>.<time>.rre-req-index.json  the same for the requirements workbook (04r-reqs.js)
  *   README.txt    what each file is, and that they are as confidential as the workbook — written once
  * The workbook itself is never modified (writeWorkbookFile is the deprecated editing path, §11). Deleting is possible
  * only for the kinds listed as deletable — today only the search index (safeDelete).
@@ -4810,7 +5161,7 @@ async function listFiles(dir, rx) { const out = []; for await (const [name, hnd]
 const SAFE_KINDS = {
   [BASE_DIR]: { sub: BASE_DIR, rx: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,80}\.(xlsx|xlsm)$/, writeMode: true },
   [LOG_DIR]: { sub: LOG_DIR, rx: /^\d{4}-\d{2}-\d{2}_\d{6}_[\w.-]{1,60}\.json$/, writeMode: true },
-  index: { sub: null, rx: /^[\w .-]{1,80}\.\d{4}-\d{2}-\d{2}_\d{6}-\d{3}\.rre-index\.json$/, writeMode: false, deletable: true },
+  index: { sub: null, rx: /^[\w .-]{1,80}\.\d{4}-\d{2}-\d{2}_\d{6}-\d{3}\.rre-(req-)?index\.json$/, writeMode: false, deletable: true }, // rre-req-index: of the requirements workbook
   readme: { sub: null, rx: /^README\.txt$/, writeMode: false },
 };
 const SAFE_NAME = Object.fromEntries(Object.entries(SAFE_KINDS).map(([k, v]) => [k, v.rx]));
@@ -4822,10 +5173,13 @@ const README_TEXT = ['Risk Explorer save data', '=======================', '',
   'rights. Do not share, upload or publish it separately.', '',
   'Contents:',
   '  <workbook>.<date>_<time>-<ms>.rre-index.json',
-  '      The search index of the MiniLisa search (Linker helper) for that workbook: one vector per object (risk,',
+  '      The search index of the MiniLisa search (Linker) for that workbook: one vector per object (risk,',
   '      mitigation item, group, threat, assumption, component), the object IDs, a hash of each object\'s text, and the',
   '      SHA-256 of the workbook and of the search model it was made from. Only the newest one of each workbook is kept;',
   '      the tool replaces it when the workbook changes. Deleting it is safe: it is computed again.',
+  '  <requirements workbook>.<date>_<time>-<ms>.rre-req-index.json',
+  '      The same for the requirements workbook opened next to the risk analysis (one vector per requirement); as',
+  '      confidential as the requirements workbook. Only the newest one of each requirements workbook is kept.',
   '  baselines/    exact copies of the workbook at a point in time (only written in write mode).',
   '  change-logs/  one JSON file per baseline: who, when, and what changed since the previous baseline (write mode).',
   '  README.txt    this file (written once).', ''].join('\n');
@@ -5262,7 +5616,7 @@ const EXPORTS = {
     const ui = state.ui.issues, q = ui.q.toLowerCase();
     const items = M.issues.filter((it) => (!ui.cats.size || ui.cats.has(it.cat)) && (!q || (it.title + ' ' + it.msg + ' ' + (it.excerpt || '') + ' ' + (it.cell || '') + ' ' + it.refs.map((o) => o.id).join(' ')).toLowerCase().includes(q)));
     return { filter: (ui.cats.size ? 'categories = ' + [...ui.cats].join(', ') : 'all categories') + (q ? '; search = ' + q : ''), sheets: [{ name: 'Findings', cols: [['#', 6], ['Category', 16], ['Check', 34], ['Message', 70], ['Sheet', 22], ['Cell', 8], ['Line', 6], ['Cell text', 50], ['Hint', 40], ['Objects', 16]],
-      rows: items.map((it) => [it.n, { v: ISSUE_CATS[it.cat].label, s: it.cat === 'warning' ? 4 : 5 }, it.title, it.msg, it.sheet || '', it.cell || '', it.line || '', it.excerpt || '', it.hint || '', it.refs.map((o) => objLabel(o)).join('\n')]) }] };
+      rows: items.map((it) => [it.n, { v: ISSUE_CATS[it.cat].label, s: it.cat === 'warning' ? 4 : 5 }, it.title, it.msg, (it.book ? '[' + it.book + '] ' : '') + (it.sheet || ''), it.cell || '', it.line || '', it.excerpt || '', it.hint || '', it.refs.map((o) => objLabel(o)).join('\n')]) }] };
   } },
 };
 
@@ -5785,10 +6139,10 @@ const NAV = [
   { key: 'assumptions', label: 'Assumptions', icon: 'assumption', count: () => M.assumptions.length },
   { key: 'components', label: 'Components', icon: 'component', count: () => M.components.length },
   { key: 'connections', label: 'Connections', icon: 'flow' },
-  { key: 'linker', label: 'Linker helper', icon: 'link', dev: true },
-  { key: 'workspaces', label: 'Workspaces', icon: 'workspace' },
+  { key: 'linker', label: 'Linker', icon: 'link', dev: true },
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'issues', label: 'Errors & warnings', icon: 'issues', count: () => M.issues.length },
+  { key: 'settings', label: 'Settings', icon: 'settings' }, // MiniLisa (models folder, saved index) and workspaces
 ];
 
 function logo(size) {
@@ -5840,14 +6194,10 @@ async function loadFile(file, handle) {
     const buf = await file.arrayBuffer();
     const wb = await readWorkbook(buf);
     state.hash = await sha256(buf);
-    const prevFocus = state.ui.flow.focus;
     M = buildModel(wb, { name: file.name, size: file.size, lastModified: file.lastModified, loadedAt: Date.now() });
-    state.file = file; state.handle = handle || null; state.drawer = []; state.changed = false;
-    state.ui.flow.focus = exprRemap(prevFocus); // the same objects (by type and ID) in the workbook just read; missing ones are dropped
-    state.ui.flow.draft = null; state.ui.flow.pending = [];
-    const lk = state.ui.linker; // Linker helper: the same objects (by type and ID) in its two windows, filters and “Similar to”; missing ones are dropped
-    const same = (o) => { const x = o && M.by[o.type] && M.by[o.type].get(o.key || o.id); return x && !x.removed ? x : null; };
-    for (const side of ['L', 'R']) { lk.open[side] = lk.open[side].map(same).filter(Boolean); lk.flt[side].focus = exprRemap(lk.flt[side].focus); lk.flt[side].draft = null; lk.lq[side].sim = same(lk.lq[side].sim); }
+    attachReqs(); // the requirements workbook stays open when the risk workbook is read again or another one is opened
+    state.file = file; state.handle = handle || null; state.changed = false;
+    remapUi();
     state.ws = null; // a workspace sets itself again after opening its workbook (wsOpen)
     lisaIndex(); // MiniLisa: index of the new workbook (vectors again if the model is loaded)
     buildSearchIndex();
@@ -5858,6 +6208,77 @@ async function loadFile(file, handle) {
     if (!(e instanceof WorkbookError)) console.error(e);
   } finally { document.body.classList.remove('busy'); }
 }
+/** After a workbook was read: the searches, the Linker windows and filters keep the same objects (by type and ID) of the
+    model just built; missing ones are dropped. The side panel is closed. */
+function remapUi() {
+  state.drawer = [];
+  state.ui.flow.focus = exprRemap(state.ui.flow.focus);
+  state.ui.flow.draft = null; state.ui.flow.pending = [];
+  const lk = state.ui.linker;
+  const same = (o) => { const x = o && M.by[o.type] && M.by[o.type].get(o.key || o.id); return x && !x.removed ? x : null; };
+  for (const side of ['L', 'R']) { lk.open[side] = lk.open[side].map(same).filter(Boolean); lk.flt[side].focus = exprRemap(lk.flt[side].focus); lk.flt[side].draft = null; lk.lq[side].sim = same(lk.lq[side].sim); }
+}
+
+/* ---- the requirements workbook (read only, optional; 04r-reqs.js) ------------------------------------------------------ */
+/** Reads the requirements workbook. A file without requirement sheets is refused and the open requirements stay. */
+async function loadReqFile(file, handle) {
+  if (!M) return false;
+  document.body.classList.add('busy');
+  try {
+    if (/^~\$/.test(file.name)) throw new WorkbookError('“' + file.name + '” is the temporary lock file Excel creates while a workbook is open. Choose the requirements workbook itself (same name without “~$”).');
+    if (!/\.(xlsx|xlsm)$/i.test(file.name)) throw new WorkbookError('“' + file.name + '” is not an .xlsx or .xlsm workbook.');
+    const buf = await file.arrayBuffer();
+    const wb = await readWorkbook(buf);
+    const model = buildReqModel(wb, { name: file.name, size: file.size, lastModified: file.lastModified, loadedAt: Date.now() });
+    if (!model.found) throw new WorkbookError('“' + file.name + '” has no sheet whose name starts with “' + REQ_PREFIX + '”, so it is not read as the requirements workbook.' + (RQ.model ? ' The requirements of “' + RQ.model.file.name + '” stay open.' : ''));
+    RQ.file = file; RQ.handle = handle || null; RQ.hash = await sha256(buf); RQ.model = model;
+    attachReqs(); remapUi();
+    lisaIndex(); // MiniLisa: the requirements are searched too (vectors again if the model is loaded)
+    buildSearchIndex(); renderApp();
+    toast('Requirements read: ' + plural(model.reqs.length, 'requirement') + ' from ' + plural(model.read, 'sheet') + ' of “' + file.name + '”.' + (model.issues.length ? ' See “Errors & warnings” for ' + plural(model.issues.length, 'finding') + '.' : ''), model.issues.some((i) => i.cat !== 'warning') ? 'error' : undefined);
+    return true;
+  } catch (e) {
+    toast(e instanceof WorkbookError ? e.message : 'The requirements workbook could not be read: ' + (e && e.message ? e.message : e), 'error');
+    if (!(e instanceof WorkbookError)) console.error(e);
+    return false;
+  } finally { document.body.classList.remove('busy'); }
+}
+async function pickReqFile() {
+  if (window.showOpenFilePicker) {
+    try {
+      const [handle] = await window.showOpenFilePicker({ id: 'rre-requirements', multiple: false, types: [{ description: 'Excel workbook with the requirements', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'] } }] });
+      await loadReqFile(await handle.getFile(), handle);
+      return;
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  document.getElementById('req-input').click();
+}
+async function reloadReqFile() {
+  try {
+    if (RQ.handle) await loadReqFile(await RQ.handle.getFile(), RQ.handle);
+    else if (RQ.file) { await RQ.file.slice(0, 1).arrayBuffer(); await loadReqFile(RQ.file, null); }
+  } catch (e) { toast('The browser can no longer read the requirements workbook (it changed or moved). Please choose it again.', 'error'); pickReqFile(); }
+}
+function closeReqs() {
+  RQ.file = null; RQ.handle = null; RQ.hash = ''; RQ.model = null;
+  attachReqs(); remapUi(); lisaIndex(); buildSearchIndex(); renderApp();
+  toast('Requirements workbook closed (the file is not touched).');
+}
+function showReqInfo() {
+  const R = RQ.model, f = R.file;
+  const d = openDialog('Requirements workbook', h('div',
+    h('div.fields', field('File', f.name), field('Saved', fmtTime(new Date(f.lastModified))), field('Read by this tool', fmtTime(new Date(f.loadedAt))), field('Size', Math.round(f.size / 1024) + ' KB'),
+      field('Requirements', String(R.reqs.length)), field('Findings', R.issues.length ? plural(R.issues.length, 'finding') + ' (see “Errors & warnings”)' : null)),
+    h('table.tbl', { id: 'req-sheets' }, h('thead', h('tr', h('th', 'Sheet'), h('th', 'Used as'), h('th', 'Header row'), h('th', 'Requirements read'))),
+      h('tbody', R.sheetReport.map((x) => h('tr' + (x.role ? '' : '.muted'), h('td', x.name), h('td', (x.role || 'ignored') + (x.note ? ' (' + x.note + ')' : '')), h('td', x.headerRow || '—'), h('td', x.role ? String(x.rows) : '—'))))),
+    h('p.note', icon('info', 12), 'Only the sheets whose name starts with “' + REQ_PREFIX + '” are read; the sheet called exactly “' + REQ_PREFIX + '” is ignored. The header row (normally row 3, from column B) is found by its column names. Requirements are not linked to mitigation items yet: the workbook has no links.'),
+    h('p.note', icon('lock', 12), 'The file is opened read-only and parsed in this browser tab. Nothing is written back, uploaded or stored.'),
+    h('div.dialog-actions',
+      h('button.btn', { type: 'button', id: 'req-close', tip: 'Close the requirements workbook (the file is not touched)', onclick: () => { d.close(); closeReqs(); } }, icon('close', 13), 'Close requirements'),
+      h('button.btn', { type: 'button', id: 'req-other', onclick: () => { d.close(); pickReqFile(); } }, icon('folder', 13), 'Open another…'),
+      h('button.btn.primary', { type: 'button', id: 'req-reload', onclick: () => { d.close(); reloadReqFile().then(() => toast('Requirements read again from disk.')); } }, icon('reload', 13), 'Reload'))), true);
+}
+
 async function pickFile() {
   if (window.showOpenFilePicker) {
     try {
@@ -5877,7 +6298,8 @@ async function reloadFile() {
 }
 function initFileHandling() {
   const input = h('input', { type: 'file', id: 'file-input', accept: '.xlsx,.xlsm', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(f, null); } });
-  document.body.append(input);
+  const reqInput = h('input', { type: 'file', id: 'req-input', accept: '.xlsx,.xlsm', hidden: true, onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) loadReqFile(f, null); } });
+  document.body.append(input, reqInput);
   let depth = 0;
   window.addEventListener('dragenter', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { depth++; document.body.classList.add('dragging'); } });
   window.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) document.body.classList.remove('dragging'); });
@@ -5908,6 +6330,7 @@ function buildSearchIndex() {
   M.assumptions.forEach((a) => add(a, a.description));
   M.components.forEach((c) => add(c));
   M.rmis.forEach((m) => add(m));
+  M.reqs.forEach((q) => add(q, q.description + ' ' + q.mainCategory + ' ' + q.subCategory + ' ' + q.reqGroup + ' ' + q.stdOrigin + ' ' + q.stdOriginId));
 }
 function searchWidget() {
   const results = h('div.search-res', { hidden: true });
@@ -5918,7 +6341,7 @@ function searchWidget() {
     const terms = q.split(/\s+/);
     const hits = searchIndex.filter((x) => terms.every((t) => x.text.includes(t)));
     const byType = groupBy(hits, (x) => x.o.type);
-    for (const t of ['risk', 'threat', 'group', 'rmi', 'assumption', 'component']) {
+    for (const t of ['risk', 'threat', 'group', 'rmi', 'assumption', 'component', 'req']) {
       const arr = byType.get(t);
       if (!arr) continue;
       results.append(h('div.search-h', TYPES[t].plural, h('span.count', arr.length)));
@@ -5963,7 +6386,8 @@ function showMethod() {
       h('li', '“Risk treatment option” (risk analysis) and “Content” (groups) are formulas that show the texts of the RMI IDs. They are not read; the tool only warns when such a cell is not a formula.'),
       h('li', '“Threat relevance”: one value per risk row; despite its name it says whether the RISK is relevant. A risk is not relevant when the text contains the words “not relevant” (any case, anywhere); any other text counts as relevant. An empty cell or a text that only resembles “not relevant” is a warning. “Hide not relevant” (on by default in Risks, Threats, Mitigations and Connections, each on its own) hides not-relevant risks and the threats, groups and items whose risks are all not relevant.'),
       h('li', '“Related assumptions”: assumption IDs written as A.<number>. The links of an assumption to risks are derived from this column.'),
-      h('li', 'Accepted risks without an after-treatment assessment keep their initial position and index in all “after treatment” views.')),
+      h('li', 'Accepted risks without an after-treatment assessment keep their initial position and index in all “after treatment” views.'),
+      h('li', 'Requirements come from a separate workbook (“Requirements…”): only its sheets whose name starts with “' + REQ_PREFIX + '” (not the sheet called exactly so). Each row with an ID, a title or a description is one requirement; the columns are found by their names (the word before “Main Category”, “Group”… does not matter). They are not linked to mitigation items yet.')),
     h('h3', 'Checks performed'),
     h('table.tbl', h('tbody', Object.keys(ISSUE_TYPES).map((k) => h('tr', h('td', h('span.ibadge.cat-' + ISSUE_TYPES[k][0], icon(ISSUE_CATS[ISSUE_TYPES[k][0]].icon, 12))), h('td', h('b', ISSUE_TYPES[k][1])), h('td', ISSUE_TYPES[k][2])))))), true);
 }
@@ -5986,7 +6410,8 @@ function welcome() {
           h('li', h('b', 'Architecture Assumptions'), ' — Assumption ID, Title, Description, Affected components, Linked risks, Validity for Alpha Release, Validity for Beta Release, Comment'),
           h('li', h('b', 'Risk analysis Alpha'), ' — Threat ID, Threat, Threat relevance, Risk ID, Risk description, Affected component, Core values at risk, Related assumptions, Frequency of occurence, Effects without additional safeguards, Risk index, Description for SAVe database, Risk Treatment category, RMI ID, Risk treatment option (formula), Frequency of occurence (after treatment), Effects after rollout of treatment, Risk index (after treatment), Risk reduction value'),
           h('li', h('b', 'Risk Mitigation Groups'), ' — Risk Mitigation Group ID, Risk treatment, Security Measure Group, RMI ID, Content (formula)'),
-          h('li', h('b', 'Risk mitigations individual'), ' — RMI ID, Mitigation item, Groups (formula), Assigned (formula), Extended Description, Comment, Responsible, Removed')),
+          h('li', h('b', 'Risk mitigations individual'), ' — RMI ID, Mitigation item, Groups (formula), Assigned (formula), Extended Description, Comment, Responsible, Removed'),
+          h('li', h('b', 'Requirements workbook (optional, a separate file opened with “Requirements…”)'), ' — sheets whose name starts with “' + REQ_PREFIX + '” (the sheet called exactly so is ignored); header row 3 from column B: ID, … Main Category, … Sub-category, … Group, Title, Description, … Implementation Priority (mil.), … Implementation Priority (civ.), Requirement standard origin, Requirement standard origin ID, Requirement origin priority, Requirement origin modal verb')),
         h('p.muted.small', 'Header rows are located automatically by their column names, so the tables may start in any row or column. Other sheets are ignored.'))));
 }
 function issueCounters() {
@@ -6004,6 +6429,8 @@ function renderApp() {
       h('button.filechip', { type: 'button', onclick: showWorkbookInfo, tip: 'Workbook details: sheets used, time read' }, icon('file', 14), h('span.fname', M.file.name), h('span.muted', 'saved ' + fmtTime(new Date(M.file.lastModified)))),
       h('button.btn.ghost', { type: 'button', id: 'reload-btn', onclick: reloadFile, tip: 'Read the workbook again from disk' }, icon('reload', 14), 'Reload'),
       h('button.btn.ghost', { type: 'button', onclick: pickFile, tip: 'Open another workbook' }, icon('folder', 14), 'Open…'),
+      RQ.model ? h('button.filechip.req-chip', { type: 'button', id: 'req-chip', onclick: showReqInfo, tip: 'Requirements workbook “' + RQ.model.file.name + '”: ' + plural(RQ.model.reqs.length, 'requirement') + '. Click: sheets read, reload, close' }, icon('req', 14), h('span.fname', RQ.model.file.name), h('span.muted', RQ.model.reqs.length + ' req.'))
+        : h('button.btn.ghost', { type: 'button', id: 'req-open', onclick: pickReqFile, tip: 'Open the requirements workbook (sheets “' + REQ_PREFIX + ' …”) next to the risk analysis. It is only read.' }, icon('req', 14), h('span.tb-l', 'Requirements…')),
       writeButton(),
       searchWidget(), h('span.spacer'),
       issueCounters(),

@@ -149,7 +149,9 @@ document.addEventListener('click', (e) => {
 const sameSpot = (lc, e) => Math.abs(lc.x - e.clientX) <= DBL_PX && Math.abs(lc.y - e.clientY) <= DBL_PX;
 document.addEventListener('keyup', (e) => { if ((e.key === 'Control' || e.key === 'Meta') && flowApply && state.view === 'connections') flowApply(); });
 window.addEventListener('blur', () => { if (flowApply && state.view === 'connections') flowApply(); });
-const FLOW_ORDER = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group'];
+/* requirements (req) are placed right of the groups, although they will be linked to the mitigation items (no links
+   yet): links between columns that are not neighbours in the risk analysis are derived through the risks */
+const FLOW_ORDER = ['component', 'assumption', 'threat', 'risk', 'rmi', 'group', 'req'];
 ICONS.crown = ['M2.6 11 2 4.6l3.3 3L8 3l2.7 4.6 3.3-3-.6 6.4z', 'M3 13.4h10'];
 VIEWS.connections = function () {
   const ui = state.ui.flow;
@@ -210,7 +212,7 @@ VIEWS.connections = function () {
     const riskSet = baseRisks().filter((r) => perRisk.has(r)), showOf = new Map(riskSet.map((r) => [r, qMerge(perRisk.get(r))]));
     const baseSort = {
       component: (a, b) => natCmp(a.name, b.name), assumption: (a, b) => natCmp(a.id, b.id), threat: (a, b) => (a.num || 999) - (b.num || 999) || natCmp(a.id, b.id),
-      risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id), rmi: (a, b) => natCmp(a.id, b.id), group: (a, b) => natCmp(a.id, b.id),
+      risk: (a, b) => ((a.threat && a.threat.num) || 999) - ((b.threat && b.threat.num) || 999) || natCmp(a.id, b.id), rmi: (a, b) => natCmp(a.id, b.id), group: (a, b) => natCmp(a.id, b.id), req: reqOrder,
     };
     for (const t of cols) nodes[t].sort(baseSort[t]);
     /* edges between adjacent columns: per risk (weight = number of risks), drawn only between objects that one satisfied
@@ -288,7 +290,7 @@ VIEWS.connections = function () {
         els.set(o, el);
         col.append(el);
       }
-      if (!nodes[t].length) col.append(h('div.muted.small', 'none'));
+      if (!nodes[t].length) col.append(t === 'req' && !RQ.model ? h('div.muted.small.flow-noreq', 'No requirements workbook open. ', h('button.btn.sm', { type: 'button', id: 'flow-req-open', onclick: pickReqFile }, icon('req', 13), 'Open requirements…')) : h('div.muted.small', 'none'));
       flow.append(col);
     }
     const overlay = svg('svg', { class: 'flow-svg' });
@@ -323,6 +325,7 @@ VIEWS.connections = function () {
         if (o.type !== 'component') s.component.forEach((c) => ns.add(c));
         if (o.type !== 'assumption') s.assumption.forEach((a) => ns.add(a));
         if (o.type !== 'rmi' && o.type !== 'group') { s.rmi.forEach((m) => ns.add(m)); s.group.forEach((g) => ns.add(g)); }
+        if (o.type !== 'req') s.req.forEach((q) => ns.add(q));
       }
       if (o.type === 'rmi') o.groups.forEach((g) => ns.add(g));
       if (o.type === 'group') o.rmis.forEach((m) => ns.add(m));
@@ -354,7 +357,8 @@ VIEWS.connections = function () {
     if (res.hidden.length) host.prepend(h('p.note.warn', icon('warning', 12), res.hidden.join(', ') + ' — hidden by “Hide not relevant”: their risks are all not relevant.', showNR()));
     const domTxt = dom ? 'Dominance on ' + domName(dom) + ': the search is evaluated from the ' + domName(dom) + ' and the other columns show only what the ' + plural(nodes[dom] ? nodes[dom].length : res.hits.length, TYPES[dom].label.toLowerCase()) + ' shown link. ' : '';
     host.prepend(h('p.note', icon('info', 12), domTxt + (f ? 'Showing ' + total + ' objects on the paths that satisfy the search' + (riskSet.length ? ' (' + plural(riskSet.length, 'risk') + ')' : '') + '. Click another object to narrow further (AND); click an “and” / “or” in the focus bar to switch it. ' : total + ' objects. Click any object to isolate its connections, or Ctrl+click several and release Ctrl; hover to highlight only the objects linked to it through its own risks. Write a logical search in the box at the top right, or build content filters. '),
-      'Line thickness = number of risks behind a link. Items are linked to groups by the RMI IDs listed in the group’s “RMI ID” cell.'));
+      'Line thickness = number of risks behind a link. Items are linked to groups by the RMI IDs listed in the group’s “RMI ID” cell.',
+      cols.includes('req') ? ' Requirements have no links yet: the requirements workbook does not link them to mitigation items.' : ''));
   };
   const drawControls = () => {
     const nrR = M.risks.filter((r) => r.notRelevant).length, nrT = M.threats.filter((t) => t.risks.length && onlyNotRelevant(t)).length;
@@ -391,7 +395,7 @@ VIEWS.connections = function () {
     if (ui.libOpen) controls.append(flowLibrary(ui, api));
   };
   drawControls(); draw();
-  const head = viewHead('Connections', 'How components, assumptions, threats, risks, mitigation items and groups hang together. Choose the columns; links between non-adjacent object types are derived through the risks. Search by clicks, by a logical expression or with content filters.', tools);
+  const head = viewHead('Connections', 'How components, assumptions, threats, risks, mitigation items, groups and requirements hang together. Choose the columns; links between non-adjacent object types are derived through the risks. Search by clicks, by a logical expression or with content filters.', tools);
   head.classList.add('flow-head'); head.firstChild.append(colsHost);
   return h('div.view', head, controls, host);
 };

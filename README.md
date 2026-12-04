@@ -5,7 +5,8 @@ A local, single-file web app for working with a cybersecurity risk analysis that
 
 The Excel workbook stays the database. The app opens it, turns rows and multi-line cells into connected objects (threats,
 risks, mitigation items, mitigation groups, assumptions, components), checks the writing conventions and the consistency
-between sheets, and shows everything in views that Excel cannot provide. Write mode is optional and off by default.
+between sheets, and shows everything in views that Excel cannot provide. A second, optional workbook with **external
+requirements** can be opened next to it (see below). Write mode is optional and off by default.
 
 - **100 % local**: one HTML file, no server, nothing loaded from the internet at runtime. Third-party libraries are
   allowed, but only inlined into that HTML at build time (`src/vendor/`). The page's Content-Security-Policy makes the
@@ -18,6 +19,8 @@ between sheets, and shows everything in views that Excel cannot provide. Write m
 1. Open `dist/risk-register-explorer.html` in a current Edge or Chrome (Firefox works read-only).
 2. Click **Choose the workbook…** (or drop the `.xlsx` on the page).
 3. Try it first with `sample/sample-risk-workbook.xlsx`, a fictional workbook with deliberate mistakes.
+4. Optionally click **Requirements…** in the top bar and choose the requirements workbook (try
+   `sample/sample-requirements.xlsx`, fictional as well).
 
 The app icon is embedded in the HTML (browser tab). For a desktop shortcut use `assets/icon.ico`.
 
@@ -31,6 +34,25 @@ The app icon is embedded in the HTML (browser tab). For a desktop shortcut use `
 | Risk mitigations individual | RMI ID, Mitigation item, Groups *(formula)*, Assigned *(formula)*, Extended Description, Comment, Responsible, Removed |
 
 “Assumed Risks Beta” and any other sheet are ignored. Columns can be inserted or moved; only the header text matters.
+
+### Requirements workbook (optional, a separate file)
+
+Opened with **Requirements…** in the top bar (read only, like the risk workbook). Only the sheets whose name starts
+with **“HENSOLDT Secure SW req.”** are read; the sheet called exactly “HENSOLDT Secure SW req.” (nothing after it) and
+every other sheet are ignored. Each of these sheets has a table whose header row is normally row 3, starting in B3:
+
+| Column | Found by |
+|---|---|
+| ID, Title, Description | exact name (these three locate the header row) |
+| *XXX* Main Category, *XXX* Sub-category, *XXX* Group, *XXX* Implementation Priority (mil.), *XXX* Implementation Priority (civ.) | the end of the name — the first word (*XXX*) does not matter and may differ between sheets |
+| Requirement standard origin, Requirement standard origin ID, Requirement origin priority, Requirement origin modal verb | exact name |
+
+Every row with an ID, a title or a description is one **requirement**. Findings (shown in *Errors & warnings* with the
+file, sheet and cell): a missing column or header row (format error), a row without ID (format error), an ID used twice
+in the workbook (consistency error), a requirement without title (warning). The requirements stay open when the risk
+workbook is read again or another one is opened; the chip in the top bar shows the sheets read and can reload or close
+them. Requirements will be linked **n:n with the mitigation items**; the workbook has no links yet, so for now they are
+not linked to anything.
 
 **Mitigation items (RMI)** are identified by their RMI ID. Their text lives only in “Risk mitigations individual”. A
 risk and a group list the IDs of their items in their **RMI ID** column, one ID per line; that is how items are linked
@@ -55,11 +77,15 @@ everywhere else.
 
 ## What the app shows
 
+The black explanation boxes (tooltips) appear when the mouse rests about half a second on a button or label; not on
+the objects of the Connections columns and of the Linker lists (click them to open their details).
+
 Overview · Risk matrix (risks or threats per cell; before, after, side by side, movement) · Risks · Threats (coverage of
 the 47 elementary threats) · Mitigations (items and groups) · Assumptions · Components (exposure map) · Connections
 (linked columns with hover tracing and a search: click = AND, Ctrl+click = OR, double-click = details, logical
-search, content filters and an optional point of view, *Dominance* — see below) · Linker helper (*in development*, with
-the MiniLisa search, see below) · Workspaces (reopen your files with one click) · History (baselines and change logs) · Errors & warnings (format errors,
+search, content filters and an optional point of view, *Dominance* — see below; a **Requirements** column, right of the
+mitigation groups, when a requirements workbook is open) · Linker (*in development*, with the MiniLisa search and
+the requirements, see below) · Settings (the MiniLisa models folder and saved index, and the workspaces that reopen your files with one click) · History (baselines and change logs) · Errors & warnings (format errors,
 consistency errors, warnings, each with sheet, cell and line). Every module can be exported to a new Excel file.
 
 ## Searching in Connections
@@ -101,10 +127,15 @@ consistency errors, warnings, each with sheet, cell and line). Every module can 
   reads it back — also to share them with colleagues. The Connections export states the search and what each `@name`
   means.
 
-## Linker helper (in development)
+## Linker (in development)
 
-A first version of a page to compare two objects before linking them. Choose the object type of the **left** and the
-**right** column (by default risks and mitigation items). An object opened from the left column shows its details in a
+A page to compare two objects before linking them (the title is tagged *in development*: linking does not write yet).
+At the top, one **panel per column**, side by side over the full width: the object type of the **left** and the
+**right** column (by default risks and mitigation items), its filter and its MiniLisa search. The chevron of a panel
+folds it to one line that shows what is applied (the filter keeps working); the *Filters* library opens inside the
+panel of its column, compact (short lists that scroll). Below: the link bar, then the two lists with a details window
+on each side. **Drag the inner edge of a details window** (or focus it and use ← →) to make it wider or narrower
+(260–980 px, kept while the tab is open). An object opened from the left column shows its details in a
 window on the **left**, one from the right column in a window on the **right**, so two details are open at the same
 time; links inside a window (threat, items, risks…) open in the same window, with a back button. As in Connections, the
 object open in a window is outlined in its list, and the objects of the other list that are linked to it are
@@ -124,20 +155,36 @@ Each column finds its objects in two optional steps:
    not filtered out afterwards — and lists them by relevance (#1, #2…; *W* = found by words, *M* = by meaning), at most
    40.
 
+**Requirements**: choose *Requirements* as the type of a column (e.g. mitigation items left, requirements right) to
+list the requirements of the requirements workbook, in the order of the workbook. They are filtered by their own
+attributes (ID, title, description, categories, priorities, origin…, the sheet) and searched with MiniLisa like any
+other type — **Similar to** an item open in the other window finds the requirements closest to it. They are not linked
+to mitigation items yet, so the bar says “Not linked” and nothing is highlighted. In the content filter, **Main
+category** and **Sub-category** are chosen from their lists with **is one of** / **is not one of** (tick one or
+several; any case). Main categories: Prepare Organization, Protect the Software, Produce well-secured Software -
+Technical Architecture, Produce well-secured Software - DevSecOps, Respond to Vulnerabilities, Other topics.
+Sub-categories: Authentication, Authorization, API and Webinterfaces, Cryptography, Data Protection, Software integrity,
+Web frontend security, Container, Error handling, WebRTC, Encoding and Sanitization, Secure Coding & Secure Architecture,
+Configuration, Logging, File handling, Session Management. Other values found in the workbook are offered too, marked
+“not in the list”.
+
 **Hide not relevant** (top right, on by default) works as in Connections: not-relevant risks and threats whose risks
 are all not relevant are left out of the lists, the filters, MiniLisa and the highlights.
 
 **MiniLisa** ([github.com/ernesto418/MiniLisa](https://github.com/ernesto418/MiniLisa)) always searches by keywords
-(BM25). For the **meaning-based search**, click **Load models folder…** and choose MiniLisa’s `modelos` folder (with
+(BM25); one line next to the title of the Linker says what is available. For the **meaning-based search**, go to
+**Settings**, click **Load models folder…** and choose MiniLisa’s `modelos` folder (with
 `busqueda/` and `runtime/`, as built by MiniLisa). The folder is only read. The engine
 (`ort-wasm-simd-threaded.asyncify.wasm`) and the model (`model_quantized.onnx`, multilingual-e5-small) are used only if
 they are exactly the tested versions (SHA-256); any other file is refused. The vectors are computed in this tab after
 loading (a progress bar shows it).
 
-**Saving the index** (also in read-only mode): click **Save the index…** and choose the folder that holds the workbook.
+**Saving the index** (also in read-only mode): on **Settings**, click **Save the index…** and choose the folder that holds the workbook.
 The index is as confidential as the original Excel files, so it must stay in the same repository (the app warns, and asks
 again if the workbook is not in that folder). The app keeps it in `Risk Explorer save data/` as
-`<workbook>.<date>_<time>.rre-index.json`, next to a `README.txt` (written once) that explains the files. Next time,
+`<workbook>.<date>_<time>.rre-index.json`, next to a `README.txt` (written once) that explains the files. The
+requirements have their own file, `<requirements workbook>.<date>_<time>.rre-req-index.json`, so each index belongs to
+one workbook (and the requirements’ vectors are reused with any risk workbook). Next time,
 choose the folder before loading the models folder (or open a workspace that keeps it): vectors of unchanged objects are reused and only changed objects are
 computed again (meanwhile the search uses their previous vectors). The SHA-256 of the workbook in the index tells whether
 it is up to date. Only the newest index of each workbook is kept: the older one is deleted once the new one is saved; if
@@ -146,16 +193,16 @@ another program holds it, it stays until a later save.
 - **Linking does not work yet.** The **Link** button only explains that linking needs to write to the workbook and
   that the write version of the app is in development; nothing is changed.
 
-## Workspaces (Chrome / Edge)
+## Workspaces (Chrome / Edge) — on the Settings page
 
-A workspace remembers the files you work with — the risk analysis workbook, the MiniLisa models folder and the folder
-of the saved search index — so you can open them again with one click: on the start screen (**Recent workspaces**) or on the **Workspaces** page.
+A workspace remembers the files you work with — the risk analysis workbook, the requirements workbook, the MiniLisa
+models folder and the folder of the saved search index — so you can open them again with one click: on the start screen (**Recent workspaces**) or on the **Settings** page.
 
-- **Save as new workspace…** (Workspaces page) keeps the workbook open now, the models folder, if loaded, and the index
-  folder, if chosen (**Save the index…**). Open the workbook with **Open…** or drop it on the page, so the browser can
+- **Save as new workspace…** (Settings page) keeps the workbook open now, the requirements workbook, if open (with
+  **Requirements…**), the models folder, if loaded, and the index folder, if chosen (**Save the index…**). Open the workbook with **Open…** or drop it on the page, so the browser can
   open it again later.
-- **Open** asks the browser for permission again (to read the workbook and the models folder, to write the index), opens
-  the workbook and loads the models folder; the saved index is reused, so only changed objects are computed. If the
+- **Open** asks the browser for permission again (to read the workbooks and the models folder, to write the index), opens
+  the workbooks and loads the models folder (a workspace without requirements closes the open ones); the saved index is reused, so only changed objects are computed. If the
   browser asks for each permission separately, click Open again for the ones that were not allowed.
 - **Update** (with confirmation) keeps the files open now instead; **Rename** and **Delete** (the files are not touched).
 - Only the names and the browser’s access to the files are kept, in this browser — never their content or other

@@ -37,9 +37,10 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 | New view or change a view | §8, §9, recipe 18.4 |
 | Matrix, colors, thresholds, scale values | §7, §9 |
 | Connections view (focus, hover, clicks) | §9.8 |
-| Linker helper (two detail windows, link status, Link button, column filters) | §8, §9.11, §9.12, §11 |
+| Linker (two detail windows, link status, Link button, column filters) | §8, §9.11, §9.12, §11 |
 | MiniLisa search (models folder, index, BM25 / cosine, restriction) | §3, §9.12, §9.13, §14, recipe 18.5 |
 | Workspaces (saved access to the workbook and the models folder) | §9.14, §14 |
+| Requirements workbook (reading, `req` objects, Linker / Connections column, its index) | §4.1, §6, §9.8, §9.12, §9.13, §16 D32 |
 | Connections search (logical search, content filters, library, Dominance) | §9.8, §9.11, §14, recipe 18.6 |
 | Baselines, logs, History | §10, §12 |
 | Export | §13 |
@@ -79,14 +80,16 @@ src/js/01-util.js          DOM builder h(), icons, string/number helpers, fuzzy 
 src/js/02-xlsx.js          minimal read-only XLSX/ZIP reader
 src/js/03-config.js        scales, bands, categories, BSI threat catalogue, issue catalogue
 src/js/04-model.js         buildModel(): sheets -> linked objects + all checks
+src/js/04r-reqs.js         the optional requirements workbook: buildReqModel() (sheets “HENSOLDT Secure SW req. …”), RQ, attachReqs()
 src/js/05-ui-core.js       shared UI: chips, pills, badges, object cards, detail renderers, side panel, filters
 src/js/05l-lisa.js         MiniLisa search engine: index of all objects, BM25 + cosine, models folder (pinned SHA-256)
 src/js/05q-query.js        search language of Connections: expression trees, parser/printer, content filters, library, evaluation
 src/js/06-views-a.js       views: overview, risk matrix, risks, threats
 src/js/07-views-b.js       views: mitigations, assumptions, components, connections, issues
 src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder
-src/js/07l-linker.js       Linker helper view (in development): two columns (filter, then MiniLisa), a details window on each side
-src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), Workspaces view
+src/js/07l-linker.js       Linker view (in development): two columns (filter, then MiniLisa), a details window on each side
+src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), wsPanel()
+src/js/07t-settings.js     Settings page: the MiniLisa card (models folder, saved index; lisaCard) and the workspaces
 src/js/07w-write.js        every disk write / delete: “Risk Explorer save data”, safeWrite, safeDelete, baselines, change logs, snapshot/diff
 src/js/07x-history.js      History view and per-object change history
 src/js/07y-export.js       Export to Excel (own XLSX writer)
@@ -94,6 +97,7 @@ src/js/07z-edit.js         editing the workbook (change sets, XML patching, veri
 src/js/08-main.js          app shell: file opening, navigation, search, dialogs, theme, start-up
 assets/                    icon (svg/png/ico); embedded into the HTML by build.mjs
 sample/make_sample.py      generates the fictional sample workbook (with deliberate mistakes)
+sample/make_requirements.py generates the fictional requirements workbook (mistakes included; --json = what must be read)
 tests/                     run.cjs (Playwright suite), TEST_PLAN.md, xlsx_diff.py, make_fixtures.py, fixtures/,
                            make_model_fixture.py (fictional tiny model in fixtures/models/), .cache/ (engine from npm, git-ignored)
 dist/                      built single file (committed for users)
@@ -104,7 +108,7 @@ dist/                      built single file (committed for users)
 - `node build.mjs` reads every `src/js/*.js` **in alphabetical order**, concatenates them into one
   `(() => { "use strict"; … })()` and inlines it with `styles.css` into `index.template.html`.
   Consequences: all files share one scope (top-level `const`/`function` are visible to later files); **the file name
-  decides load order** (`05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
+  decides load order** (`04-model` < `04r-reqs` < `05-ui-core` < `05l-lisa` < `05q-query` < `06`, `07-views-b` < `07c-search` < `07l-linker` < `07s-workspaces` < `07t-settings` < `07w` < `07x` < `07y` < `07z` < `08`). Top-level code that runs immediately
   may only use what earlier files defined; functions may reference later files because they run after start-up.
 - Before the app, `build.mjs` inlines **`src/vendor/*.js`** (alphabetical, classic-script scope, each ends with `;`;
   `</script` is escaped) and **`src/vendor/*.css`**. Vendor scripts run first and expose their API on `globalThis`;
@@ -117,8 +121,9 @@ dist/                      built single file (committed for users)
   `wasmPaths` is cleared (`lisaLoadDir` does), and such a load is refused by the browser.
 - The icon is embedded as `data:` URIs (`assets/icon.svg`, `icon-32.png`, `icon-256.png`).
 - `node build.mjs --test` writes `dist/risk-register-explorer.test.html` that additionally exposes
-  `window.__rre = { state(), write, hist, safeWrite, snapshot, diffSnapshots, EXPORTS, edit, Q, L, W }` (`Q` = parser, printer,
-  evaluation and library of the search, §9.11; `L` = MiniLisa and the Linker column filter; `W` = workspaces) and adds the
+  `window.__rre = { state(), write, hist, safeWrite, snapshot, diffSnapshots, EXPORTS, edit, Q, L, W, R }` (`Q` = parser, printer,
+  evaluation and library of the search, §9.11; `L` = MiniLisa and the Linker column filter; `W` = workspaces; `R` = the
+  requirements workbook, `RQ` and `buildReqModel`) and adds the
   SHA-256 of the fictional test model (`tests/fixtures/models`) to `MODEL_SHA256`. It is used only by
   tests, deleted after the run, and git-ignored. The shipped file has no hook.
 - Start-up (`08-main.js`, last lines): `initTheme()`, `initTooltip()`, `initFileHandling()`, `renderApp()`.
@@ -135,6 +140,24 @@ breaks ties). Column lookup uses case-insensitive, whitespace-normalised header 
 | **Architecture Assumptions** | One row per assumption, ID `A.<n>`. “Linked risks” is usually empty: links are **derived** from the risks’ “Related assumptions”. |
 | **Risk Mitigation Groups** | One row per group (RMG). **RMI ID**: the RMI IDs of the items in the group, one per line. **Content**: a formula that shows their texts — **not read**, only checked to be a formula. |
 | **Risk mitigations individual** | **Master list of mitigation items (RMI)** and the **only place that holds their text**: RMI ID + Mitigation item; Extended Description, Comment, Responsible. “Groups” and “Assigned” are formulas generated from the group sheet — **not read and not checked**. **Removed**: empty / no = active, yes = removed (any case), other = `F_VALUE` and active. |
+
+### 4.1 Requirements workbook (optional second file, `04r-reqs.js`)
+
+Opened separately (“Requirements…”, `loadReqFile`), read only, kept in `RQ = { file, handle, hash, model }`.
+- **Sheets**: only those whose name (whitespace-normalised, any case) **starts with `REQ_PREFIX` = “HENSOLDT Secure SW
+  req.” and has something after it** (`isReqSheet`); the sheet called exactly the prefix and every other sheet are
+  ignored. A workbook without such a sheet is refused (the open requirements stay).
+- **Header row** by names (`findHeader` with ID, Title, Description; normally row 3 from B3). Columns (`REQ_COLS`): `ID`,
+  `Title`, `Description`, `Requirement standard origin`, `… origin ID`, `Requirement origin priority`, `… modal verb` by
+  exact name; `<word> Main Category`, `<word> Sub-category`, `<word> Group`, `<word> Implementation Priority (mil.)` /
+  `(civ.)` by the end of the name — the first word is unknown and not needed. A missing column is `F_STRUCT` (the sheet
+  is still read), a sheet without header row `F_STRUCT` (not read).
+- **Rows**: every row with an ID, a title or a description is one requirement (`req`); rows with other notes only are
+  skipped. Checks: no ID `F_MISSING_ID`, an ID twice in the workbook (any sheets) `C_DUP_ID` (the second one gets the key
+  `ID#sheet!row`), no title `W_MISSING`. The ID format is not checked (unknown). Findings carry `book` (the file name),
+  shown before the sheet in Errors & warnings and in the export.
+- **Links**: requirements will be linked **n:n with mitigation items**; the workbook has no link column yet, so
+  `req.rmis`, `req.risks` and `rmi.reqs` are empty (D32).
 
 Core domain rules (implemented in §6):
 - **Risk index = frequency value × effects value** (rarely 2, medium 3, frequently 6, very frequently 7;
@@ -170,7 +193,16 @@ Core domain rules (implemented in §6):
 `buildModel(wb, fileInfo)` → `M` with:
 `assumptions, threats, risks, rmis, groups, components, issues`, maps `M.by.<type>` (keyed by ID; RMIs by `m.key`),
 `sheetReport`, `sheetNames`, `sheetObj` (raw sheets by role), `cols` (column index per field and role),
-`lastRow` (per role, for appending), `wb`, `stats`.
+`lastRow` (per role, for appending), `wb`, `stats`, and `reqs` / `by.req` (empty until `attachReqs`).
+
+**Requirements** (§4.1) are built by `buildReqModel(wb, fileInfo)` → `{ file, reqs, by, issues, sheetReport, found, read }`
+and put into the current model by `attachReqs()` after every `buildModel` and every requirements load / close:
+`M.reqs`, `M.by.req`, `M.issues = M.ownIssues + their findings` (numbered after the workbook's), `M.stats.cats`; it also
+clears the name and filter caches of the search. The same `req` objects survive reading the risk workbook again (they
+link nothing). `req`: `id, key, title, description, mainCategory, subCategory, reqGroup, prioMil, prioCiv, stdOrigin,
+stdOriginId, originPriority, modalVerb, topic` (sheet name after the prefix), `sheet, row, seq` (workbook order), `book`,
+`rmis[], risks[]` (empty). In the search dimensions (`qRiskDims`) a risk reaches requirements through its items
+(`rmi.reqs`); requirements without visible risks are anchors of their own (`flowAnchors`).
 
 Order inside `buildModel` (matters for cross-references):
 1. locate sheets and columns; 2. groups (IDs and raw “RMI ID” only); 3. assumptions; 4. RMI master list (by ID, text
@@ -222,15 +254,16 @@ Change values here, never hard-code them in views. Issue codes are referenced by
 - **State**: global `M` (model) and `state` (`file, handle, hash, view, drawer stack, expanded cards, ui.<view>
   filters`). Views keep their filter state in `state.ui.<view>` so it survives navigation. The Connections search is
   `state.ui.flow.focus` (an expression tree or null, §9.11); the library of content filters and saved searches is the
-  global `searchLib` (in memory only).
+  global `searchLib` (in memory only). The optional requirements workbook is the global `RQ` (§4.1); after reading
+  either workbook `remapUi()` (08-main.js) remaps the searches and the Linker windows by type and ID.
 - **Routing**: `location.hash` `#/<view>` → `showView()` renders `VIEWS[key]()` into `<main>`, then appends the
   view’s **Add** button (§11) and **Export** button (§13) to the view header.
 - **Side panel** (`openObj(o)`, `renderDrawer`): stack with back button; content from `DETAIL[type]`; plus Edit
   buttons (§11) and Change history (§12). `objCard` = expandable card used by list views.
 - **Opener**: `chip`, `itemButton` and `riskRow` take `opener()` when they are created — `openObj` (side panel) by default,
-  or the function set with `withOpener(fn, render)` while `render` runs (used by the Linker helper windows; `riskList`
+  or the function set with `withOpener(fn, render)` while `render` runs (used by the Linker windows; `riskList`
   keeps it for its “Show all” rows).
-- Tooltips: any element with `data-tip` (`tip:` prop). Theme: `data-theme` on `<html>`; colours as CSS variables in
+- Tooltips (the “black explanation box”): any element with `data-tip` (`tip:` prop), shown after 0.5 s of rest (`TIP_DELAY`), at once on keyboard focus, never inside `.fnode` / `.lk-row` (`TIP_NONE`, D33). Theme: `data-theme` on `<html>`; colours as CSS variables in
   `styles.css` (palette validated for colour-vision deficiency; status colours always with icon + label).
 
 ## 9. Views (06, 07, 07x)
@@ -244,7 +277,10 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    Focus = the **search**, an expression tree (`state.ui.flow.focus`, §9.11), evaluated from the risks or — with
    **Dominance** on — from the dominant column chosen with the crown (`state.ui.flow.dom`, §9.11). A plain click adds the object with AND;
    a Ctrl/Cmd+click batch (applied on key release) adds one OR term per object type. The search can also be typed
-   (search field with autocompletion) and combined with content filters and saved searches (§9.11). Every change goes
+   (search field with autocompletion) and combined with content filters and saved searches (§9.11). `FLOW_ORDER` ends
+   with **`req`, right of the groups** (owner, D32), although requirements will link to items: edges between neighbouring
+   columns are drawn per risk, so group → requirement edges come through risks (none today: no links). Without a
+   requirements workbook the column says so and offers “Open requirements…”. Every change goes
    through `setFocus(expr, {cols, refocus})` inside the view. Hover highlights only objects linked through the
    hovered object’s own risks (as far as the search shows them for each risk). Single click is delayed 280 ms; a double
    click (also a slow one on the same spot within 650 ms) opens details and never changes the focus (`clickTimer`,
@@ -294,6 +330,8 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      (`ui.draft`).
    - *Content filters* (`FILTER_FIELDS`, `filterMatcher`, `filterSet`): one condition on one attribute of one object
      type — contains / does not contain a word or phrase (case-insensitive, optional whole word) / is empty / is not empty.
+     An attribute with `choices` (the requirements’ Main category and Sub-category, D34) also offers **is one of** / **is not one of** a set
+     of chosen values (`values`; any case, `qChoices` = the fixed list, then the workbook’s other values).
      Every type has “Any attribute” (own attributes, not links) and **Errors** / **Warnings** (title, message, cell text and
      check code of its findings). Built by clicks in `filterDialog`: object type tiles → generic card of the type (every
      attribute with an example value and how many objects have one) → condition with a live preview (count + snippets).
@@ -304,9 +342,15 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      deleted; a saved search cannot refer to itself (checked when saving and when evaluating).
    - After reading a workbook again the focus is remapped by type and ID (`exprRemap`); missing objects are dropped.
 
-12. **linker** – **Linker helper, in development** (`07l-linker.js`, state `state.ui.linker`; D25). A notice says that it
-   is a first version and that linking does not work (the write version is in development); the navigation marks it
-   “dev”. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
+12. **linker** – **Linker, in development** (`07l-linker.js`, state `state.ui.linker`; D25, D35). The title and the
+   navigation are tagged “in development” (no banner); a line next to the title gives the MiniLisa status
+   (`lisaStatusText`, link to Settings). **Layout** (D35): one panel per column at the top, side by side over the full
+   width (`.lk-find`: type selector, filter tools, focus bar, search editor, library, MiniLisa row); a chevron folds a
+   panel to one summary line (`ui.fold[side]`, the filter still applies); the library opens inside the panel of its
+   column, compact (`api.compact`: the note in a tooltip, lists of at most 168 px that scroll), one at a time; then the
+   link bar; then `[left details | handle | left list | right list | handle | right details]` (`.lk-main`). The
+   handles (`.lk-resize`, role separator) set the width of their details window by dragging or with ← → (24 px),
+   260–980 px, kept in `ui.detW` while the tab is open; hidden without a window. Two columns, each with an object-type selector (default: risks left, mitigation items right) and the list of
    the objects of that type (removed items excluded, not-relevant risks marked), found in two optional steps:
    **1. filter** — a search of the column’s own type, made of the Connections pieces (`flowSearchMini`, `flowSearchRow`,
    `flowFocusBar`, `flowLibrary`, `filterDialog`) with the column’s own `ui` (`flt[side]`) and an `api` (IDs `lk-L-…` /
@@ -320,13 +364,15 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    (chips, item buttons, risk rows) open in the same window because the window renders `detailBody` inside
    `withOpener(fn, …)` (§8). The bar above shows the two open objects and how they are linked in the workbook
    (`lkRelation`: risk–item by the risk’s “RMI ID” cell with its line, item–group by the group’s “RMI ID” cell,
+   requirement–item by `req.rmis` (none yet: “Not linked … no links to mitigation items yet”),
    risk–assumption, risk–component, risk–threat, risk–group through items; every other pair through shared risks; same
    type = compare). **Link** has `aria-disabled` and only shows why it does not work: it calls no write function and
    changes nothing (test F24). **Hide not relevant** (`ui.hideNR`, on by default, D31): as in Connections, not-relevant
    risks and threats whose risks are all not relevant leave the lists (`lkPool`), so the filters and MiniLisa only see
    the visible objects, and highlights ignore links through hidden risks (`lkRelation(a, b, vis)`); the windows and the
    bar still show the workbook as it is (test F28). After reading a workbook again the open objects, the filters and “Similar to” are
-   remapped by type and ID.
+   remapped by type and ID. **Requirements** (`req`, D32) are one more column type (`LK_TYPES`), listed in workbook order;
+   without a requirements workbook the column offers “Open requirements…”.
    - *Column filter* (`lkCheck`, `lkFilter`, `lkUsable`; D28): only objects, content filters and saved searches of the
      column’s type. An ID of another type (`RMI-003` in a risk column), or a filter / saved search of another type, is
      refused with a hint (“create a content filter: “Any attribute” contains RMI-003”); Apply and Enter do nothing. The
@@ -335,7 +381,7 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      reach every search: `searchFocuses`). Changing the column type clears its filter. Evaluation: every term is a set of
      objects of the type, combined per object (`qBool` with `d = {[T]: [o]}`).
 13. **MiniLisa** (`05l-lisa.js`; D26) — one index per workbook over every object (risks, items, groups, threats,
-   assumptions, components); text = the object’s own attributes (`fieldValues` of “Any attribute”). **Keywords**: BM25
+   assumptions, components, and the requirements of an open requirements workbook — rebuilt when either changes); text = the object’s own attributes (`fieldValues` of “Any attribute”). **Keywords**: BM25
    with prefix/infix matching and quoted phrases (`MiniLisa.KeywordIndex`, `applyPhrases`). **Meaning**: e5 vectors
    (mean of the token vectors, normalised; “passage: ” / “query: ” prefixes) and exact cosine (`MiniLisa.vectorSearch`).
    Both fused with Reciprocal Rank Fusion, at most `LISA_LIMIT` = 40 results, semantic hits more than 0.08 below the best
@@ -362,17 +408,23 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    the saved one is up to date (same workbook SHA-256, nothing computed) and deletes the older index files of the
    workbook with `safeDelete`; one that another program holds stays, is reported in the card and is deleted at a later
    save. The workbook SHA-256 in the index tells whether it is up to date. Only the newest index of a workbook is kept.
+   **Per source** (`lisaSources`, D32): the risk workbook's index holds every object but the requirements; the
+   requirements are saved in their own file `<requirements workbook>.<stamp>.rre-req-index.json` with the SHA-256 of the
+   requirements workbook — read, reused, written and deleted the same way, independently (`lisa.computedBy[wb|req]`,
+   `lisa.saved` / `lisa.savedReq`, published together after the older files were deleted). The different ending keeps
+   the files of one workbook from ever matching the name pattern of the other.
 14. **workspaces** (`07s-workspaces.js`; D27) — a workspace = `{ id, name, created, updated, workbook: {name, handle},
-   models: {name, handle} | null, save: {name, handle} | null }` in IndexedDB `rre-workspaces` (store `workspaces`),
+   reqs: {name, handle} | null, models: {name, handle} | null, save: {name, handle} | null }` (`reqs` = the requirements
+   workbook, read; opening a workspace without it closes the open requirements; records saved before have no `reqs`) in IndexedDB `rre-workspaces` (store `workspaces`),
    nothing else; `save` = the folder chosen for the search index (§10). The database is
    created by the first Save only (listing checks `indexedDB.databases()` first); writes only in `wsWrite` (`wsPut`,
    `wsDel`; test S7). Save needs the browser’s access to the workbook (`state.handle`: opened with Open… or dropped;
-   the file-input fallback has none). Open (`wsOpen`, on the welcome screen “Recent workspaces” or the Workspaces page)
+   the file-input fallback has none). Open (`wsOpen`, on the welcome screen “Recent workspaces” or the Settings page)
    asks every permission in the same click — read for the workbook (required) and the models folder, read and write
    for the index folder through `reuseSaveFolder` (07w-write.js, the only other place that asks for write access) —,
    sets the index folder first, reads the workbook with `getFile()` → `loadFile`, then loads the models folder in the
    background, so the saved index is read and reused (test F27). A folder that is not allowed is reported and left out
-   (click Open again); `state.ws` = the current one. The Workspaces page also shows and chooses the index folder. Update (confirmation) replaces the two
+   (click Open again); `state.ws` = the current one. The Settings page (07t-settings.js) holds the workspaces (`wsPanel`) under the MiniLisa card, which loads the models folder and chooses the index folder. Update (confirmation) replaces the two
    sources, Rename (unique names, any case), Delete (confirmation; the files are not touched). Chromium only.
 
 **Hide removed** (`removedToggle`, `state.ui.mit.hideRemoved`, on by default) exists only in the Mitigations items tab:
@@ -400,11 +452,11 @@ workbook’s folder, the same repository; D29):
 |---|---|---|---|
 | `baselines` | `Risk Explorer save data/baselines/` | write mode only (`write.dir`) | no |
 | `change-logs` | `Risk Explorer save data/change-logs/` | write mode only | no |
-| `index` | `Risk Explorer save data/<workbook>.<YYYY-MM-DD_HHMMSS-mmm>.rre-index.json` | also read-only (`save.dir`, else `write.dir`) | **yes** (the only one) |
+| `index` | `Risk Explorer save data/<workbook>.<YYYY-MM-DD_HHMMSS-mmm>.rre-index.json`, and `….rre-req-index.json` for the requirements workbook | also read-only (`save.dir`, else `write.dir`) | **yes** (the only one) |
 | `readme` | `Risk Explorer save data/README.txt` | with the first file written there, once | no |
 
 Write mode (`write = { on, author, dir }`) is enabled with a name and a folder picked with `showDirectoryPicker`.
-The folder for the index (`save = { dir }`) is picked with `chooseSaveFolder` (Linker helper, “Save the index…”), also
+The folder for the index (`save = { dir }`) is picked with `chooseSaveFolder` (Settings, “Save the index…”), also
 in read-only mode, after a warning that the index is as confidential as the original Excel files and must be kept in
 the same repository; if the opened workbook (same SHA-256) is not in the chosen folder, a second confirmation is asked.
 README.txt says what each file is and that the files are as confidential as the workbook; it is written once and never
@@ -493,6 +545,9 @@ The Connections export states the search as text and the definition of every `@n
   is rendered as text (test S5 with injection fixture).
 - Disk writes only via §10 guards; the only deletion is `safeDelete` for the search index (`removeEntry` allowed by S1
   only there).
+- The requirements workbook (§4.1) is read like the risk workbook: one file the user chooses, read only, never written.
+  The requirements' search index (`.rre-req-index.json`) is kept in the same `Risk Explorer save data` folder and is as
+  confidential as the requirements workbook (README.txt says so).
 - Files on disk: only in `Risk Explorer save data/` of a folder the user picks (§10). The saved search index is
   derived from the workbook and is as confidential as it: the folder is chosen after a warning, should be the
   workbook’s own folder (checked by name and SHA-256), and README.txt says so. A saved index is read as untrusted data.
@@ -518,7 +573,9 @@ Write tests use the browser’s private file system (OPFS) and shimmed pickers �
 (regenerates sample, LibreOffice copy, Excel-style rich-text copy, injection and broken files) and
 `python3 tests/make_model_fixture.py` (a fictional tiny stand-in for the search model with the real file names and
 inputs/outputs — one fixed vector per word of the sample — in `tests/fixtures/models/busqueda/`; needs onnx, tokenizers,
-numpy). The real model is never needed. The real engine binary (27 MB) is fetched once by `run.cjs` with
+numpy). `sample/make_requirements.py` writes the fictional requirements workbook (`tests/fixtures/requirements.xlsx`,
+copied to `sample/`; `make_fixtures.py` also writes `requirements-modified.xlsx` with one title changed);
+`--json` prints what must be read, the expectation of test F30. The real model is never needed. The real engine binary (27 MB) is fetched once by `run.cjs` with
 `npm pack onnxruntime-web@<ENGINE_VERSION>` into the git-ignored `tests/.cache/` and checked against `ENGINE_SHA256`.
 MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files in OPFS and the shimmed pickers.
 **Every change must keep the suite green; add a test for every new rule or editable field.**
@@ -551,13 +608,17 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 | D22 | Content filter = one condition (contains / does not contain / is empty / is not empty) on one attribute of one object type, errors and warnings included; filters and saved searches combine through the same logic language | Owner request (2026-11), built by clicks (object → generic card → attribute). One condition per filter keeps each filter readable; combinations are expressed — and saved — as searches. |
 | D23 | Library of filters and searches kept in memory; kept between sessions only as a downloaded JSON file loaded again by the user; nothing in `localStorage` | “Stays in memory” promise and §14: filter words can contain workbook content; `file://` pages share one storage origin. Can be changed by the owner (then update §14 and test S4). |
 | D24 | Connections **Dominance**: optional point of view, off by default (off = D21 unchanged); the crown chooses the dominant column, whose objects become the only anchors; other columns show only what the shown dominant objects link, on the witness risks of the search (paths that satisfy it); assumption ↔ component only through risks (the “Affected components” of the assumptions sheet is not used); default crown = leftmost active column; a crown is applied before the search and is not part of saved searches | Owner request (2026-11): the meaning of AND depends on the point of view (`RMG01 AND RMG04` = an item in both groups with the crown on items, a risk treated by both with the crown on risks). Owner decisions: only paths that satisfy the search (not every risk of a dominant object), objects linked to no dominant object hidden also with the crown on risks, the direct assumption → component link ignored for now. |
-| D25 | **Linker helper** as its own page, marked in development: two lists side by side with a details window on the side of each list (in the page, not overlay drawers), so both details stay open next to the lists; links inside a window stay in it (`withOpener`); a Link button that does nothing but explain that writing is in development; plain text filter until the search engine (MiniLisa) is added | Owner request (2026-11): compare two objects before linking them. Writing is disabled (D20), so the button must not touch the workbook; in-page windows keep both lists usable while two details are open. |
-| D26 | MiniLisa in the Linker helper: vendored algorithms + Transformers.js / ONNX Runtime (bundle built by `tools/vendor-minilisa.mjs`); CSP + `'wasm-unsafe-eval'` only; engine binary and model read from MiniLisa’s models folder, read only, accepted only with the pinned SHA-256 (otherwise refused); not a term of the logical search but a step after the filter, searching only among what the filter keeps (skipped while scoring); at most 40 results as in MiniLisa | Owner decisions (2026-12): vector search wanted (rules changed for it), folder like MiniLisa, “warn and refuse” other models, MiniLisa not combinable with AND/OR because with it the order of the factors changes the result. The engine’s JavaScript is vendored so no code from the folder runs; the CSP keeps refusing any other source. The bundle leaves out one unused class, the Mistral 3 one (`Mistral3` + `ForConditionalGeneration`, never written in one piece in this repository): GitHub secret scanning takes its 32-character name for a Mistral AI API key and refuses the push (owner decision; the plugin in `tools/vendor-minilisa.mjs` explains it and stops if the library changes). |
+| D25 | **Linker** as its own page, marked in development: two lists side by side with a details window on the side of each list (in the page, not overlay drawers), so both details stay open next to the lists; links inside a window stay in it (`withOpener`); a Link button that does nothing but explain that writing is in development; plain text filter until the search engine (MiniLisa) is added | Owner request (2026-11): compare two objects before linking them. Writing is disabled (D20), so the button must not touch the workbook; in-page windows keep both lists usable while two details are open. |
+| D26 | MiniLisa in the Linker: vendored algorithms + Transformers.js / ONNX Runtime (bundle built by `tools/vendor-minilisa.mjs`); CSP + `'wasm-unsafe-eval'` only; engine binary and model read from MiniLisa’s models folder, read only, accepted only with the pinned SHA-256 (otherwise refused); not a term of the logical search but a step after the filter, searching only among what the filter keeps (skipped while scoring); at most 40 results as in MiniLisa | Owner decisions (2026-12): vector search wanted (rules changed for it), folder like MiniLisa, “warn and refuse” other models, MiniLisa not combinable with AND/OR because with it the order of the factors changes the result. The engine’s JavaScript is vendored so no code from the folder runs; the CSP keeps refusing any other source. The bundle leaves out one unused class, the Mistral 3 one (`Mistral3` + `ForConditionalGeneration`, never written in one piece in this repository): GitHub secret scanning takes its 32-character name for a Mistral AI API key and refuses the push (owner decision; the plugin in `tools/vendor-minilisa.mjs` explains it and stops if the library changes). |
 | D27 | Workspaces: named, explicit saves of the browser’s access to the risk workbook and the models folder (read) and to the folder of the saved search index (read and write), in IndexedDB; nothing else (no content, no view state); Chromium only | Owner decisions (2026-12): one click to reopen the files (only possible with stored handles), “for now only the files”, explicit Save / Update with confirmation, no write-mode folder. A second workbook will be one more source of the same record. The index folder was added later (owner, 2026-12) so the saved index is reused without choosing the folder again. |
 | D28 | Linker column filters use only the column’s own type; an ID or filter of another type is refused with a hint to use a content filter; the risk’s and the group’s “RMI ID” cell is an own attribute (so “Any attribute” contains RMI-003 finds the risks listing it — also in Connections) | Owner: the fields always come from the column’s module, and searching a risk’s attributes for RMI-003 must find the risks whose treatment lists it. |
 | D29 | Everything the tool writes goes into `Risk Explorer save data/` of a folder the user picks: baselines/ and change-logs/ (write mode), the MiniLisa index (one file per workbook, also in read-only mode, only the newest kept, reused by text hash, up to date when its workbook SHA-256 matches) and README.txt (written once). The folder for the index is chosen after a warning that it is as confidential as the workbook and belongs in the same repository | Owner decisions (2026-12): through safeWrite, one folder for all, the index directly in it, a README stating the confidentiality; read-only is fine because the workbook can never be touched; keep working with the previous index until the new one is ready; recompute only what changed. Old folders at the repository root are not read (not in use). |
 | D30 | A guarded deletion, `safeDelete`, that only accepts kinds listed as deletable — today only the search index | Owner: only one index version is kept, so the older one must go once the new one is ready and no other program holds it. Everything else stays append-only / never deleted. |
-| D31 | “Hide not relevant” also in the Linker helper (on by default), with the Connections rules | Owner: missing when the column filters were added. |
+| D31 | “Hide not relevant” also in the Linker (on by default), with the Connections rules | Owner: missing when the column filters were added. |
+| D32 | External **requirements** from a separate workbook: only sheets starting with “HENSOLDT Secure SW req.” (not the one called exactly so), header by names (row 3 from B3; the first word of five headers is unknown and ignored); object type `req`, kept across reloads of the risk workbook; links n:n with mitigation items prepared (`req.rmis`, `rmi.reqs`) but empty — the workbook has no links yet; Connections column right of the groups; a column type of the Linker; indexed by MiniLisa with its own saved index file per requirements workbook; one more file of a workspace | Owner request (2026-12): “the important part is the Linker, where the requirements column can be chosen”; the column right of RMG although it has no direct link to groups, “it will be solved when the column positions become flexible”. Own index file: one index per workbook (D29) and the requirements’ vectors are reused with any risk workbook. Requirements are not part of baselines, logs or History (they are not the risk workbook). |
+| D33 | The Linker helper is called **Linker**. The black explanation box (tooltip, `data-tip`) appears only after the mouse rests 0.5 s on an element (`TIP_DELAY`; at once for keyboard focus) and never on the objects of the Connections columns and the Linker lists (`TIP_NONE` = `.fnode, .lk-row`, children included) | Owner (2026-12): the box covered the neighbouring objects while moving over the columns and appeared too eagerly elsewhere. |
+| D34 | The requirements’ **Main category** and **Sub-category** are list attributes: the content filter offers their lists (`REQ_MAIN_CATEGORIES`: 6 main categories, `REQ_SUB_CATEGORIES`: 16 sub-categories, the owner's lists) and then the other values of the workbook (marked “not in the list”) with **is one of** / **is not one of** (`FILTER_OPS` with `pick`, filter field `values`, any case); the text conditions stay available. Values outside the lists are not reported as findings | Owner request (2026-12): choose the category instead of typing it (first list given was the sub-categories, corrected). “Requirement categories” at the top of the owner's list read as its title, not a category. No finding for other values, since the owner did not ask for a check. |
+| D35 | **Settings page** for the MiniLisa card (models folder, saved index) and the workspaces (no Workspaces page any more); the Linker loses its development banner and its MiniLisa card (one status line instead) and gets column panels above the lists (full half width, foldable), the library compact inside the panel of its column, and details windows whose width is dragged | Owner request (2026-12): the page was cluttered, the column filters too narrow next to the lists, the library too long; sections should open and close as needed. The widths and folds are kept in memory only (browser storage stays as in D23 / D27). |
 
 ## 17. Known limitations and open points
 
@@ -582,6 +643,11 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
   restricted; duplicate IDs (C_DUP_ID) are written in a search as their first object; the library is lost when the tab
   is closed unless it was downloaded.
 - Not tested against real Microsoft Excel files in CI (LibreOffice/openpyxl only); Excel-written fixture is simulated.
+- Requirements (D32): not linked yet (no link column in the workbook; the Link button does not write); the Connections
+  column is fixed right of the groups and its edges would come through risks; the prefix of the sheet names is fixed in
+  `REQ_PREFIX`; the ID format is not checked; there is no Requirements list view or export of its own (the Linker,
+  Connections, global search, side panel and Errors & warnings show them); the requirements workbook is not watched for
+  changes (reload it from its chip); not part of baselines, change logs or History.
 
 ## 18. Recipes
 
@@ -614,7 +680,7 @@ check the size of `dist/`. Add a decision to §16 if it replaces own code.
 
 **18.6 Make an attribute searchable by content filters / extend the search.** Add `{ key, label, from, get(o) }` to
 `FILTER_FIELDS[type]` in `05q-query.js` (`get` returns a text or a list of texts; `rel: true` for values derived from
-links, which “Any attribute” leaves out) — the generic card, preview, matching and library validation pick it up. A new
+links, which “Any attribute” leaves out) — add `choices: () => qChoices(list, values)` for a list attribute (is one of / is not one of) — the generic card, preview, matching and library validation pick it up. A new
 operator of the language goes into `qTokens` / `qParse` / `exprToText` and needs an F16 case; a new filter condition into
 `FILTER_OPS` / `filterMatcher` and an F20 case. Never render a value with anything but `h()`.
 

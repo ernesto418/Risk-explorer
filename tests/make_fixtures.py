@@ -40,4 +40,10 @@ wb.save(os.path.join(D, 'xss.xlsx'))
 open(os.path.join(D, 'not-a-workbook.xlsx'), 'wb').write(b'this is not a zip archive ' * 8)
 open(os.path.join(D, 'encrypted.xlsx'), 'wb').write(bytes([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) + b'\0' * 600)
 w2 = Workbook(); w2.active['A1'] = 'unrelated'; w2.save(os.path.join(D, 'other-workbook.xlsx'))
+# the optional requirements workbook (fictional): generator in sample/, copied there for users
+subprocess.run([sys.executable, os.path.join(H, '..', 'sample', 'make_requirements.py'), os.path.join(D, 'requirements.xlsx')], check=True)
+shutil.copy(os.path.join(D, 'requirements.xlsx'), os.path.join(H, '..', 'sample', 'sample-requirements.xlsx'))
+wb = load_workbook(os.path.join(D, 'requirements.xlsx'))   # one requirement changed: only its vector is computed again
+wb['HENSOLDT Secure SW req. Comms']['F5'] = 'Payload encryption end to end'
+wb.save(os.path.join(D, 'requirements-modified.xlsx'))
 print('fixtures written to', D)
