@@ -122,8 +122,20 @@ consistency errors, warnings, each with sheet, cell and line). Every module can 
   with the crown on risks, the unused items. Two objects of the dominant column joined with AND never match (an object
   is not another one); use OR. Saved searches and filters are not tied to a crown: they are evaluated from the current
   one. Switching the dominant column off moves the crown to the leftmost active column; the export states the dominance.
-- **Where they are kept.** Filters and saved searches stay while the tab is open (also when you reload or open another
-  workbook). Nothing is stored in the browser: **Download library** saves them as a JSON file and **Load library…**
+- **Send a column to the Linker.** Every column header has a small **Linker icon** (a chain link, as in the navigation).
+  Click it to send what the column shows — e.g. the mitigation items of a component after searching `"Edge Gateway"` —
+  to the **left** or the **right column of the Linker**. The dialog shows how many objects go (with the first ones), the
+  search, Dominance and “Hide not relevant”, and proposes a name (e.g. `rmi-of-Edge-Gateway`); *Left column* / *Right
+  column* open the Linker with that column set to the type and filtered by `@name` (its previous filter is replaced),
+  *Save only* just keeps it. It is kept in the library as a **Connections filter**: an active filter that stores the
+  search, Dominance and “Hide not relevant” — not the list — so the objects are **computed again every time it is used**
+  (after reloading the workbook, or when a content filter used in the search changes). Use it like the other filters: in
+  any Linker column of its type (*Filters*, section *Connections filters*), combined with AND / OR / NOT, or in a
+  Connections search as `@name`; edit or rename it from the library. Sending the same column with the same search again
+  reuses the entry. If some of the objects are not relevant and the Linker hides them, its “Hide not relevant” is
+  switched off (it flashes).
+- **Where they are kept.** Filters, saved searches and Connections filters stay while the tab is open (also when you
+  reload or open another workbook). Nothing is stored in the browser: **Download library** saves them as a JSON file and **Load library…**
   reads it back — also to share them with colleagues. The Connections export states the search and what each `@name`
   means.
 
@@ -149,7 +161,8 @@ Each column finds its objects in two optional steps:
    column’s *Filters* library, and the logical search box (AND, OR, NOT, brackets, `@name`, IDs of the column’s type).
    The fields always come from the column’s type: in a risk column, `RMI-003` alone is refused with a hint — use the
    content filter **Any attribute contains RMI-003**, which finds the risks whose “RMI ID” cell lists it. The library is
-   the same as in Connections; a column shows only the entries of its type.
+   the same as in Connections; a column shows only the entries of its type — including the **Connections filters**
+   sent from a column of Connections with its Linker icon (see *Searching in Connections*), computed again at every use.
 2. **MiniLisa**: type words or a question, or click **Similar to …** to search with the text of the object open in the
    other window. MiniLisa searches **only among the objects the filter keeps** — the others are skipped while scoring,
    not filtered out afterwards — and lists them by relevance (#1, #2…; *W* = found by words, *M* = by meaning), at most

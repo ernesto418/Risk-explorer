@@ -109,7 +109,7 @@ const EXPORTS = {
   connections: { label: 'Connections', run() {
     const L = flowLast || { riskSet: M.risks, nodes: {}, cols: [] }, focus = exprToText(state.ui.flow.focus);
     /* the definitions of the library entries the search uses, so the export says what @name meant */
-    const refs = uniq(exprAtoms(state.ui.flow.focus).filter((x) => x.n.k === 'ref').map((x) => x.n.name)).map(libGet).filter(Boolean).map((it) => '@' + it.name + ' = ' + (it.kind === 'filter' ? filterDesc(it) : it.expr));
+    const refs = uniq(exprAtoms(state.ui.flow.focus).filter((x) => x.n.k === 'ref').map((x) => x.n.name)).map(libGet).filter(Boolean).map((it) => '@' + it.name + ' = ' + libDesc(it));
     const dom = state.ui.flow.dom;
     return { filter: [dom ? 'dominance = ' + TYPES[dom].plural : '', focus ? 'search = ' + focus : '', refs.join('; '), state.ui.flow.hideNR ? 'hide not relevant = on' : ''].filter(Boolean).join(', ') || 'none', sheets: [
       { name: 'Paths', cols: [['Risk ID', 12], ['Threat', 12], ['Components', 18], ['Assumptions', 12], ['Mitigation items', 14], ['Mitigation groups', 12], ['Risk index after', 9]],

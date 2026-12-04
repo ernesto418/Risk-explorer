@@ -81,7 +81,7 @@ function lkCheck(ast, T, stack) {
     if (n.k === 'ref') {
       const it = libGet(n.name);
       if (!it) return null; // reported by the evaluation
-      if (it.kind === 'filter') return it.type === T ? null : '@' + it.name + ' is a content filter of ' + what(it.type) + ' and ' + col + '.';
+      if (it.kind === 'filter' || it.kind === 'conn') return it.type === T ? null : '@' + it.name + ' is a ' + libKind(it) + ' of ' + what(it.type) + ' and ' + col + '.';
       const lower = it.name.toLowerCase();
       if (stack.includes(lower)) return null; // a loop: reported by the evaluation
       const r = qParse(it.expr);
@@ -103,11 +103,31 @@ function lkFilter(ast, T) {
   try { core = qCore(ast, []); } catch (e) { if (!e.qeval) throw e; return { error: e.message }; }
   return { set: new Set(qPool(T).filter((o) => qBool(core, { d: { [T]: [o] } }))) };
 }
-/** A library entry can be used in a column of type T: a filter of that type, or a saved search of only that type. */
+/** A library entry can be used in a column of type T: a content or Connections filter of that type, or a saved search of only that type. */
 function lkUsable(it, T) {
-  if (it.kind === 'filter') return it.type === T;
+  if (it.kind === 'filter' || it.kind === 'conn') return it.type === T;
   const r = qParse(it.expr);
   return !r.err && !!r.ast && !lkCheck(r.ast, T, [it.name.toLowerCase()]);
+}
+
+/**
+ * Sends a filter of the library (a Connections filter, from the Linker icon of a Connections column) to one column of
+ * the Linker: the column lists its type, its filter becomes @name (the previous filter and MiniLisa query of the
+ * column are replaced) and the Linker opens. If “Hide not relevant” of the Linker would hide some of the objects, it is
+ * switched off with a highlight (as the “Connections” button of the side panel does). Changes nothing but the view state.
+ */
+function lkSend(side, it) {
+  const ui = state.ui.linker, f = ui.flt[side];
+  ui.types[side] = it.type;
+  Object.assign(f, { focus: QX.ref(it.name), draft: null, qOpen: false, pending: [] });
+  ui.lq[side] = { text: '', sim: null };
+  if (ui.fold) ui.fold[side] = false;
+  const r = lkFilter(f.focus, it.type), n = r.set ? r.set.size : 0;
+  let nr = 0;
+  if (ui.hideNR && r.set) { const pool = new Set(lkPool(ui, it.type)); nr = [...r.set].filter((o) => !pool.has(o)).length; if (nr) { ui.hideNR = false; ui.hideNRFlash = true; } }
+  go('linker');
+  toast('@' + it.name + ': ' + plural(n, TYPES[it.type].label.toLowerCase()) + ' in the ' + LK_SIDE[side] + ' column of the Linker.'
+    + (nr ? ' “Hide not relevant” was switched off in the Linker: ' + plural(nr, 'of them is', 'of them are') + ' not relevant.' : '') + (r.error ? ' ' + r.error : ''), r.error ? 'error' : undefined);
 }
 
 /* width of a details window: dragged with its handle (or arrow keys), kept while the tab is open */

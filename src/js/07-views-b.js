@@ -163,7 +163,7 @@ VIEWS.connections = function () {
   if (ui.draft == null) ui.qOpen = false; // the search editor opens only on request (or keeps unapplied text)
   flowUndo = (lc) => { if (lc.prev !== ui.focus) { ui.focus = lc.prev; ui.draft = null; drawControls(); draw(); } openObj(lc.o); };
   let cleanup = null;
-  const baseRisks = () => (ui.hideNR ? M.risks.filter((r) => !r.notRelevant) : M.risks);
+  const baseRisks = () => connBase(ui.hideNR);
   /* Every change of the search goes through here: clicks in the columns, the focus bar, the search field, the library.
      cols: switch on the columns of the object types the search asks for; refocus: give the keyboard focus back to the search box. */
   const setFocus = (expr, opts) => {
@@ -263,13 +263,19 @@ VIEWS.connections = function () {
       ui.pending = [];
       setFocus([...byT.values()].reduce((acc, list) => exprAdd(acc, list.length > 1 ? { k: 'or', c: list.map(QX.obj) } : QX.obj(list[0]), 'and'), ui.focus));
     };
+    /* the Linker icon of a column: send what the column shows to a column of the Linker, kept in the library as a
+       Connections filter (the search, Dominance and “Hide not relevant” — computed again every time it is used) */
+    const toLinker = (t) => h('button.icon-btn.sm.flow-lk', { type: 'button', id: 'flow-lk-' + t, disabled: !nodes[t].length,
+      'aria-label': 'Send the ' + TYPES[t].plural.toLowerCase() + ' of this column to the Linker',
+      tip: nodes[t].length ? 'Send these ' + plural(nodes[t].length, TYPES[t].label.toLowerCase()) + ' to the left or the right column of the Linker.\nKept in the library as a filter that is computed again from this search every time it is used.' : 'Nothing to send: this column is empty',
+      onclick: () => connDialog(null, { type: t, expr: exprToText(ui.focus), dom: dom || null, hideNR: !!ui.hideNR }, api, true) }, icon('link', 14));
     for (const t of cols) {
       const col = h('div.flow-col.t-' + t + (dom === t ? '.dom' : ''), h('div.flow-col-h', icon(TYPES[t].icon, 14), TYPES[t].plural, h('span.count', nodes[t].length),
-        dom === t ? h('span.dom-mark', { tip: 'Dominant column: the search is evaluated from the ' + domName(t) + '; the other columns show only what they link' }, icon('crown', 13)) : null));
+        dom === t ? h('span.dom-mark', { tip: 'Dominant column: the search is evaluated from the ' + domName(t) + '; the other columns show only what they link' }, icon('crown', 13)) : null, toLinker(t)));
       for (const o of nodes[t]) {
         const isF = F.includes(o), isM = !isF && res.matched.has(o);
         const el = h('button.fnode.t-' + t + (isF ? '.focus' : '') + (isM ? '.match' : '') + (ui.pending.includes(o) ? '.pending' : ''), {
-          type: 'button', tip: TYPES[t].label + ' ' + objLabel(o) + (objTitle(o) ? '\n' + truncate(objTitle(o), 200) : '') + (isM ? '\nFound by a content filter of the search' : '') + (isF ? '\nFocused — click to open details' : f ? '\nClick to add to the search (AND)' : '\nClick to isolate its connections') + '\nDouble-click: open details' + '\nCtrl+click: select several, applied when Ctrl is released (same type = OR)',
+          type: 'button', tip: TYPES[t].label + ' ' + objLabel(o) + (objTitle(o) ? '\n' + truncate(objTitle(o), 200) : '') + (isM ? '\nFound by a filter of the search' : '') + (isF ? '\nFocused — click to open details' : f ? '\nClick to add to the search (AND)' : '\nClick to isolate its connections') + '\nDouble-click: open details' + '\nCtrl+click: select several, applied when Ctrl is released (same type = OR)',
           onclick: (e) => {
             if (e.ctrlKey || e.metaKey) { togglePending(o, e.currentTarget); return; }
             /* Single click = focus, double click = details only. The focus is applied after a short delay; if the

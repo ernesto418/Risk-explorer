@@ -42,6 +42,7 @@ change needs. Sections are self-contained; cross-references are given as `§n`.
 | Workspaces (saved access to the workbook and the models folder) | §9.14, §14 |
 | Requirements workbook (reading, `req` objects, Linker / Connections column, its index) | §4.1, §6, §9.8, §9.12, §9.13, §16 D32 |
 | Connections search (logical search, content filters, library, Dominance) | §9.8, §9.11, §14, recipe 18.6 |
+| Connections → Linker (Linker icon of a column, Connections filters) | §9.8, §9.11, §9.12, §16 D36 |
 | Baselines, logs, History | §10, §12 |
 | Export | §13 |
 | Workbook does not open / wrong values | §5, §4 |
@@ -86,7 +87,8 @@ src/js/05l-lisa.js         MiniLisa search engine: index of all objects, BM25 + 
 src/js/05q-query.js        search language of Connections: expression trees, parser/printer, content filters, library, evaluation
 src/js/06-views-a.js       views: overview, risk matrix, risks, threats
 src/js/07-views-b.js       views: mitigations, assumptions, components, connections, issues
-src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder
+src/js/07c-search.js       search UI of Connections: search field + autocomplete, focus bar, library panel, filter builder,
+                           “Send to the Linker” dialog of a column / edit dialog of a Connections filter (connDialog)
 src/js/07l-linker.js       Linker view (in development): two columns (filter, then MiniLisa), a details window on each side
 src/js/07s-workspaces.js   workspaces: saved read access to the workbook and the models folder (IndexedDB), wsPanel()
 src/js/07t-settings.js     Settings page: the MiniLisa card (models folder, saved index; lisaCard) and the workspaces
@@ -281,7 +283,9 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    with **`req`, right of the groups** (owner, D32), although requirements will link to items: edges between neighbouring
    columns are drawn per risk, so group → requirement edges come through risks (none today: no links). Without a
    requirements workbook the column says so and offers “Open requirements…”. Every change goes
-   through `setFocus(expr, {cols, refocus})` inside the view. Hover highlights only objects linked through the
+   through `setFocus(expr, {cols, refocus})` inside the view. Every column header ends with a **Linker icon**
+   (`#flow-lk-<type>`, disabled when the column is empty): it opens `connDialog` to send what the column shows to a
+   Linker column as a Connections filter (§9.11, §9.12; D36). Hover highlights only objects linked through the
    hovered object’s own risks (as far as the search shows them for each risk). Single click is delayed 280 ms; a double
    click (also a slow one on the same spot within 650 ms) opens details and never changes the focus (`clickTimer`,
    `lastClick`, `flowUndo`).
@@ -341,6 +345,22 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
      rewrites `@old` in saved searches and in the focus (`qRenameRef`); a filter used by a saved search cannot be
      deleted; a saved search cannot refer to itself (checked when saving and when evaluating).
    - After reading a workbook again the focus is remapped by type and ID (`exprRemap`); missing objects are dropped.
+   - *Connections filters* (library kind `conn`, D36): `{kind: 'conn', name, type, expr, dom, hideNR}` = the objects of
+     type `type` that the Connections column of that type shows for the search `expr` (text, `''` = no search), with
+     Dominance `dom` and “Hide not relevant” `hideNR`. Only the definition is kept; `connSet(it)` computes the set at
+     every use, exactly as the view does (`evalFocus(ast, connBase(hideNR), dom)`, union of `show[type]` over the hits).
+     In `qCore` it is a set term of its type like a content filter (so it works in Connections searches, saved searches
+     and Linker column filters of its type); `matched` marks its objects as found by a filter. Loops (a filter whose
+     search uses itself, directly or through other entries) are refused: `qCore` and `evalFocus` carry the stack of the
+     entries being evaluated. Made by `connDialog(null, def, api, true)` from the Linker icon of a column: it shows the
+     definition and the live count / first objects, proposes a free name (`connAutoName`: `<type>-of-<search>`), reuses an
+     entry with the same definition (a new name renames it), and **Left column** / **Right column** call `lkSend` (§9.12),
+     **Save only** only keeps it. Edited from the library or the focus bar with `connDialog(prev, null, api, false)`
+     (name, column, search, Dominance, Hide not relevant, live count). Listed in the library panel in its own section
+     (*Connections filters*, `#…lib-conn`, count computed now); renames and deletion follow the rules of the other entries
+     (`libPut` rewrites `@old` in saved searches and Connections filters, `libUsers` blocks deleting a used entry);
+     loading a library file validates it field by field (`libItemFrom`: known type, Dominance null or a known type,
+     boolean `hideNR`). Helpers shared by all kinds: `libDesc`, `libKind`, `libIcon`, `libCount`, `libEdit`.
 
 12. **linker** – **Linker, in development** (`07l-linker.js`, state `state.ui.linker`; D25, D35). The title and the
    navigation are tagged “in development” (no banner); a line next to the title gives the MiniLisa status
@@ -372,9 +392,13 @@ Each `VIEWS.<key>` returns a fresh element; heavy views redraw only their body o
    the visible objects, and highlights ignore links through hidden risks (`lkRelation(a, b, vis)`); the windows and the
    bar still show the workbook as it is (test F28). After reading a workbook again the open objects, the filters and “Similar to” are
    remapped by type and ID. **Requirements** (`req`, D32) are one more column type (`LK_TYPES`), listed in workbook order;
-   without a requirements workbook the column offers “Open requirements…”.
-   - *Column filter* (`lkCheck`, `lkFilter`, `lkUsable`; D28): only objects, content filters and saved searches of the
-     column’s type. An ID of another type (`RMI-003` in a risk column), or a filter / saved search of another type, is
+   without a requirements workbook the column offers “Open requirements…”. **From Connections** (`lkSend(side, it)`,
+   D36): a Connections filter sent from a Connections column sets the column's type to its type, replaces the column
+   filter with `@name` and clears the MiniLisa query of the column, unfolds its panel and opens the Linker; if “Hide not
+   relevant” of the Linker would hide some of its objects, it is switched off (`hideNRFlash`). A toast says how many
+   objects the column lists. Only view state changes.
+   - *Column filter* (`lkCheck`, `lkFilter`, `lkUsable`; D28): only objects, content filters, Connections filters and
+     saved searches of the column’s type. An ID of another type (`RMI-003` in a risk column), or a filter / saved search of another type, is
      refused with a hint (“create a content filter: “Any attribute” contains RMI-003”); Apply and Enter do nothing. The
      filter builder skips the object step (`api.type`), the library panel (above the columns, one at a time) lists only
      usable entries and says how many are hidden; the library itself is the one of Connections (renames and deletions
@@ -619,6 +643,7 @@ MiniLisa and workspace tests (F26, F27) run on `http://127.0.0.1` with the files
 | D33 | The Linker helper is called **Linker**. The black explanation box (tooltip, `data-tip`) appears only after the mouse rests 0.5 s on an element (`TIP_DELAY`; at once for keyboard focus) and never on the objects of the Connections columns and the Linker lists (`TIP_NONE` = `.fnode, .lk-row`, children included) | Owner (2026-12): the box covered the neighbouring objects while moving over the columns and appeared too eagerly elsewhere. |
 | D34 | The requirements’ **Main category** and **Sub-category** are list attributes: the content filter offers their lists (`REQ_MAIN_CATEGORIES`: 6 main categories, `REQ_SUB_CATEGORIES`: 16 sub-categories, the owner's lists) and then the other values of the workbook (marked “not in the list”) with **is one of** / **is not one of** (`FILTER_OPS` with `pick`, filter field `values`, any case); the text conditions stay available. Values outside the lists are not reported as findings | Owner request (2026-12): choose the category instead of typing it (first list given was the sub-categories, corrected). “Requirement categories” at the top of the owner's list read as its title, not a category. No finding for other values, since the owner did not ask for a check. |
 | D35 | **Settings page** for the MiniLisa card (models folder, saved index) and the workspaces (no Workspaces page any more); the Linker loses its development banner and its MiniLisa card (one status line instead) and gets column panels above the lists (full half width, foldable), the library compact inside the panel of its column, and details windows whose width is dragged | Owner request (2026-12): the page was cluttered, the column filters too narrow next to the lists, the library too long; sections should open and close as needed. The widths and folds are kept in memory only (browser storage stays as in D23 / D27). |
+| D36 | **Connections → Linker**: a Linker icon in the header of every Connections column sends what the column shows to the left or the right Linker column; it is kept in the library as a **Connections filter** (`conn`) that stores the search, Dominance and “Hide not relevant” of the view — not the list — and is computed again at every use, like the other filters; the Linker column gets its type and `@name` as its whole filter (MiniLisa query cleared); an entry with the same definition is reused; the Linker's “Hide not relevant” is switched off when it would hide some of the sent objects | Owner request (2026-12): find a set of objects in Connections (e.g. the items linked to one component), send it to a Linker column, “save it as a filter, an active filter that calculates the objects in the moment, like the other filters”. Through the library (not an unnamed term) so it has a name, can be combined, edited, downloaded and used in Connections too. The definition includes Dominance and “Hide not relevant” because both change what the column shows. Replacing the column filter (not AND) gives exactly the sent objects; the user can combine afterwards. |
 
 ## 17. Known limitations and open points
 

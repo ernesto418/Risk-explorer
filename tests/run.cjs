@@ -785,7 +785,71 @@ const load = async (page, url, file) => { await page.goto(url); await page.setIn
     await page.evaluate(() => { const u = window.__rre.state().state.ui.linker; u.detW = { L: 440, R: 440 }; u.fold = { L: false, R: false }; });
     await lkReset(); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
   });
-  await test('F6', 'Invalid files give a clear message and leave the tool usable', async () => {
+  await test('F36', 'Connections → Linker: the Linker icon of a column sends exactly what the column shows (search, Dominance, “Hide not relevant”) to the left or right Linker column as @name, a Connections filter of the library computed again at every use; reused, renamed, usable like the other filters, loops refused, validated when loaded; nothing written', async () => {
+    const flowSet = (o) => page.evaluate((o) => Object.assign(window.__rre.state().state.ui.flow, { cols: ['component', 'threat', 'risk', 'rmi', 'group'], focus: null, draft: null, qOpen: false, libOpen: false, pending: [], dom: null, hideNR: true }, o), o || {});
+    const toConn = async (o) => { await flowSet(o); await nav(page, 'overview'); await nav(page, 'connections'); await page.waitForTimeout(200); };
+    const entry = (n) => page.evaluate((n) => window.__rre.Q.searchLib.items.find((x) => x.name === n) || null, n);
+    await lkReset(); await toConn();
+    const before = await page.evaluate(() => ({ w: window.__spy.writes.length + window.__spy.creates.length + window.__spy.removes.length, ls: Object.keys(localStorage).sort(), n: window.__rre.Q.searchLib.items.length }));
+    const P = await page.evaluate(() => { const { M } = window.__rre.state(), rel = M.risks.filter((r) => !r.notRelevant), gw = M.components.find((c) => c.name === 'Edge Gateway');
+      const other = M.components.find((c) => c !== gw && c.risks.some((r) => !r.notRelevant)), t = M.threats.find((x) => x.risks.length > 1 && x.risks.every((r) => r.notRelevant)) || M.threats.find((x) => x.risks.length && x.risks.every((r) => r.notRelevant));
+      const ids = (l) => [...new Set(l.map((o) => o.id))].sort();
+      return { other: other.name, gwRisks: ids(rel.filter((r) => r.components.includes(gw))), otherRisks: ids(rel.filter((r) => r.components.includes(other))), t: t.id, tRisks: ids(t.risks) }; });
+    /* 1. plain search: the items of the Edge Gateway go to the right column */
+    await qApply('"Edge Gateway"'); const shown = await qCol('rmi'); assert(shown.length > 1, 'fixture: items of the Edge Gateway');
+    eq(await page.locator('.flow-col-h .flow-lk').count(), 5, 'a Linker icon in the header of every column');
+    await page.click('#flow-lk-rmi'); await page.waitForSelector('#cs-count');
+    eq([+(await page.textContent('#cs-count')), await page.inputValue('#cs-name'), (await page.textContent('#cs-def')).includes('"Edge Gateway"'), await page.locator('#cs-same').count()], [shown.length, 'rmi-of-Edge-Gateway', true, 0], 'dialog: the count of the column, a proposed name, the search');
+    await page.click('#cs-send-R'); await page.waitForTimeout(400);
+    eq([await page.evaluate(() => location.hash), await page.inputValue('#lk-type-R'), await qFocus2('R'), await qCol2('R'), await page.textContent('#lk-count-R')], ['#/linker', 'rmi', '@rmi-of-Edge-Gateway', shown, shown.length + ' / ' + (await page.evaluate(() => window.__rre.state().M.rmis.length))], 'the Linker opens; its right column lists exactly these items, filtered by @name');
+    eq(await entry('rmi-of-Edge-Gateway'), { kind: 'conn', name: 'rmi-of-Edge-Gateway', type: 'rmi', expr: '"Edge Gateway"', dom: null, hideNR: true }, 'the library keeps the definition (search, Dominance, Hide not relevant), not the list');
+    assert(/@rmi-of-Edge-Gateway: \d+ mitigation items in the right column of the Linker/.test(await page.locator('.toast').last().textContent()), 'message: ' + await page.locator('.toast').last().textContent());
+    /* 2. the same column and search again: the entry is used again, no copy */
+    await toConn(); await qApply('"Edge Gateway"');
+    await page.click('#flow-lk-rmi'); await page.waitForSelector('#cs-same');
+    eq(await page.inputValue('#cs-name'), 'rmi-of-Edge-Gateway', 'the existing entry is proposed'); await page.click('#cs-save'); await page.waitForTimeout(200);
+    eq(await page.evaluate(() => window.__rre.Q.searchLib.items.filter((x) => x.kind === 'conn').length), 1, 'no copy in the library');
+    /* 3. computed at every use: a content filter inside the search changes, the Linker column follows */
+    await page.evaluate(() => window.__rre.Q.searchLib.items.push({ kind: 'filter', name: 'cs-comp', type: 'component', field: 'name', op: 'contains', text: 'Edge Gateway', whole: false }));
+    await qApply('@cs-comp'); const shownR = await qCol('risk'); eq(shownR, P.gwRisks, 'Connections: the risks of the component found by the filter');
+    await page.click('#flow-lk-risk'); await page.waitForSelector('#cs-count'); await page.fill('#cs-name', 'gw-risks'); await page.click('#cs-send-L'); await page.waitForTimeout(400);
+    eq([await page.inputValue('#lk-type-L'), await qFocus2('L'), await qCol2('L')], ['risk', '@gw-risks', P.gwRisks], 'left column: the same risks');
+    await page.evaluate((n) => { window.__rre.Q.searchLib.items.find((x) => x.name === 'cs-comp').text = n; }, P.other); await nav(page, 'overview'); await nav(page, 'linker'); await page.waitForTimeout(250);
+    eq(await qCol2('L'), P.otherRisks, 'the filter was changed: the left column follows (the list is not stored)');
+    /* 4. Dominance: the column as the crown shows it */
+    await toConn({ dom: 'rmi' }); await qApply('RMG01'); const domRisks = await qCol('risk');
+    await page.click('#flow-lk-risk'); await page.waitForSelector('#cs-count');
+    assert(/on mitigation items/.test(await page.textContent('#cs-def')), 'dialog states the Dominance'); await page.fill('#cs-name', 'dom-risks'); await page.click('#cs-send-L'); await page.waitForTimeout(400);
+    eq([await qCol2('L'), (await entry('dom-risks')).dom], [domRisks, 'rmi'], 'Dominance on items: the left column = the risk column of Connections');
+    /* 5. “Hide not relevant” off in Connections: not-relevant risks go to the Linker, whose filter is switched off */
+    await toConn({ hideNR: false }); await qApply(P.t); eq(await qCol('risk'), P.tRisks, 'Connections shows the not-relevant risks of the threat');
+    await page.click('#flow-lk-risk'); await page.waitForSelector('#cs-count'); assert(/not-relevant risks included/.test(await page.textContent('#cs-def')), 'dialog states Hide not relevant off');
+    await page.fill('#cs-name', 'nr-risks'); await page.click('#cs-send-L'); await page.waitForTimeout(400);
+    eq([await page.getAttribute('#nr-hideNR', 'aria-pressed'), await qCol2('L')], ['false', P.tRisks], 'Linker: “Hide not relevant” switched off, the not-relevant risks listed');
+    assert(/switched off in the Linker/.test(await page.locator('.toast').last().textContent()), 'message says why');
+    /* 6. like the other filters: the library of a column lists those of its type; usable in Connections searches */
+    await page.click('#lk-R-lib-btn'); await page.waitForSelector('#lk-R-lib');
+    eq(await page.locator('#lk-R-lib-conn .lib-name').allTextContents(), ['@rmi-of-Edge-Gateway'], 'right library (items): its Connections filter');
+    await page.click('#lk-L-lib-btn'); await page.waitForSelector('#lk-L-lib');
+    eq(await page.locator('#lk-L-lib-conn .lib-name').allTextContents(), ['@gw-risks', '@dom-risks', '@nr-risks'], 'left library (risks): the risk ones only');
+    const viaItems = await page.evaluate(() => { const { M } = window.__rre.state(), Q = window.__rre.Q, set = Q.connSet(Q.searchLib.items.find((x) => x.name === 'rmi-of-Edge-Gateway')); return M.risks.filter((r) => !r.notRelevant && r.items.some((i) => set.has(i.rmi))).map((r) => r.id).sort(); });
+    await toConn(); await qApply('@rmi-of-Edge-Gateway'); eq(await qCol('risk'), viaItems, 'in a Connections search: the risks that use one of the items');
+    assert((await page.evaluate(() => window.__rre.EXPORTS.connections.run().filter)).includes('@rmi-of-Edge-Gateway = Mitigation items of Connections · search "Edge Gateway"'), 'the export states what @name means');
+    /* 7. rename (the Linker column follows) and loops refused */
+    await nav(page, 'linker'); await page.waitForTimeout(200); if (!(await page.locator('#lk-R-lib').count())) await page.click('#lk-R-lib-btn');
+    await page.click('#lk-R-lib .lib-row[data-name="rmi-of-Edge-Gateway"] [data-act="edit"]'); await page.waitForSelector('#cs-expr');
+    eq(+(await page.textContent('#cs-count')), shown.length, 'edit dialog: the live count'); await page.fill('#cs-name', 'gw-items'); await page.click('#cs-save'); await page.waitForTimeout(300);
+    eq([await qFocus2('R'), await qCol2('R')], ['@gw-items', shown], 'renamed: the column filter follows');
+    await page.click('#lk-R-lib .lib-row[data-name="gw-items"] [data-act="edit"]'); await page.waitForSelector('#cs-expr'); await page.fill('#cs-expr', '@gw-items OR RMI-001'); await page.waitForTimeout(150);
+    eq([/refers to itself/.test(await page.textContent('#cs-info')), await page.isDisabled('#cs-save')], [true, true], 'a Connections filter cannot use itself'); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    /* 8. a library file: Connections filters validated field by field */
+    eq(await page.evaluate(() => { const f = window.__rre.Q.libItemFrom; return [f({ kind: 'conn', name: 'ok', type: 'group', expr: ' T.BSI.15 ', dom: 'risk', hideNR: false }), f({ kind: 'conn', name: 'x', type: 'nope', expr: '', dom: null, hideNR: true }), f({ kind: 'conn', name: 'x', type: 'rmi', expr: '', dom: 'nope', hideNR: true }), f({ kind: 'conn', name: 'x', type: 'rmi', expr: '' })]; }),
+      [{ kind: 'conn', name: 'ok', type: 'group', expr: 'T.BSI.15', dom: 'risk', hideNR: false }, null, null, null], 'loaded entries checked (type, Dominance, Hide not relevant)');
+    const after = await page.evaluate(() => ({ w: window.__spy.writes.length + window.__spy.creates.length + window.__spy.removes.length, ls: Object.keys(localStorage).sort() }));
+    eq(after, { w: before.w, ls: before.ls }, 'nothing written, nothing stored in the browser');
+    await lkReset(); await flowSet(); await nav(page, 'overview'); eq(page.errors, [], 'script errors');
+  });
+  await test('F6','Invalid files give a clear message and leave the tool usable', async () => {
     for (const [f, rx] of [['not-a-workbook.xlsx', /not an Excel/], ['encrypted.xlsx', /encrypted|legacy/], ['other-workbook.xlsx', /no risk analysis sheet/]]) { await page.goto(FILE_T); await page.setInputFiles('#file-input', fx(f)); await page.waitForSelector('.toast.error', { timeout: 5000 }); assert(rx.test(await page.locator('.toast.error').first().textContent()), 'message for ' + f); }
     await load(page, FILE_T, fx('sample.xlsx')); eq(page.errors, [], 'script errors');
   });

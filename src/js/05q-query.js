@@ -4,7 +4,7 @@
  *
  * A search is an immutable expression tree:
  *   {k:'obj', o}         one object of the model (clicked in a column, or typed as its ID / name)
- *   {k:'ref', name}      a content filter or a saved search of the library, written @name
+ *   {k:'ref', name}      a content filter, a saved search or a Connections filter of the library, written @name
  *   {k:'not', a}         NOT
  *   {k:'and'|'or', c}    AND / OR over two or more children (same-operator children are flattened)
  * Every term asks a question about one ANCHOR of the view — normally a risk with its threat, components,
@@ -82,7 +82,7 @@ function exprTypes(n, seen) {
     else {
       const it = libGet(a.name);
       if (!it || seen.includes(it.name)) continue;
-      if (it.kind === 'filter') out.push(it.type);
+      if (it.kind === 'filter' || it.kind === 'conn') out.push(it.type);
       else { const r = qParse(it.expr); if (r.ast) out.push(...exprTypes(r.ast, seen.concat(it.name))); }
     }
   }
@@ -261,11 +261,15 @@ function qParse(text) {
   }
 }
 
-/* ---- the library: content filters and saved searches ------------------------------------------------------ */
+/* ---- the library: content filters, saved searches and Connections filters ----------------------------------- */
 /**
  * Kept in memory while the tab is open (it survives reloading or opening another workbook). Nothing is stored in the
  * browser: “Download library” saves it as a JSON file and “Load library” reads one back (07c-search.js).
  * filter: {kind:'filter', name, type, field, op, text, whole, values (list conditions)}   search: {kind:'search', name, expr}
+ * conn:   {kind:'conn', name, type, expr, dom, hideNR} — a Connections filter: the objects of type `type` that the
+ *         Connections column of that type shows for the search `expr` ('' = no search), with Dominance `dom` (null =
+ *         off) and “Hide not relevant” `hideNR`; computed again every time it is used (connSet). Made with the Linker
+ *         icon of a Connections column (07c-search.js, connDialog) and used like a content filter of its type.
  */
 const searchLib = { items: [], dirty: false };
 const LIB_NAME = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$/;
@@ -406,10 +410,18 @@ function filterDesc(f) {
   const fd = fieldDef(f.type, f.field), op = FILTER_OPS.find((o) => o.key === f.op);
   return TYPES[f.type].plural + ' · ' + (fd ? fd.label : f.field) + ' ' + (op ? op.label : f.op) + (qOpNeedsWord(f.op) ? ' “' + f.text + '”' + (f.whole ? ' (whole word)' : '') : qOpPicks(f.op) ? ' ' + (f.values || []).map((v) => '“' + v + '”').join(', ') : '');
 }
-/** Every name a library item refers to (to block deleting a filter that a saved search still uses). */
+/** What a Connections filter stands for, in one line. */
+function connDesc(it) {
+  return TYPES[it.type].plural + ' of Connections · ' + (it.expr ? 'search ' + it.expr : 'no search (all the column shows)')
+    + (it.dom ? ' · Dominance on ' + TYPES[it.dom].plural.toLowerCase() : '') + (it.hideNR ? '' : ' · not-relevant risks included');
+}
+/** What any library entry stands for, in one line (filter condition, search text, or Connections filter). */
+const libDesc = (it) => (it.kind === 'filter' ? filterDesc(it) : it.kind === 'conn' ? connDesc(it) : it.expr);
+const libKind = (it) => (it.kind === 'filter' ? 'content filter' : it.kind === 'conn' ? 'Connections filter' : 'saved search');
+/** Library entries that refer to a name (to block deleting an entry that a saved search or a Connections filter still uses). */
 function libUsers(name) {
   const k = name.toLowerCase();
-  return searchLib.items.filter((x) => x.kind === 'search' && qTokens(x.expr).some((t) => t.t === 'atom' && t.ref && t.v.toLowerCase() === k));
+  return searchLib.items.filter((x) => (x.kind === 'search' || x.kind === 'conn') && qTokens(x.expr).some((t) => t.t === 'atom' && t.ref && t.v.toLowerCase() === k));
 }
 /** Renames @old to @neu in a written search, token by token (the rest of the text stays as written). */
 function qRenameRef(text, old, neu) {
@@ -481,6 +493,7 @@ function qCore(n, stack) {
   if (!it) throw qErr('There is no content filter or saved search called @' + n.name + ' (it was deleted or renamed).');
   if (it.kind === 'filter') return { k: 'set', type: it.type, objs: filterSet(it), filter: it };
   if (stack.includes(it.name.toLowerCase())) throw qErr('@' + it.name + ' refers to itself: ' + stack.concat(it.name.toLowerCase()).map((x) => '@' + x).join(' → ') + '.');
+  if (it.kind === 'conn') return { k: 'set', type: it.type, objs: connSet(it, stack), filter: it };
   const r = qParse(it.expr);
   if (r.err) throw qErr('Saved search @' + it.name + ': ' + r.err.msg);
   if (!r.ast) throw qErr('Saved search @' + it.name + ' is empty.');
@@ -559,14 +572,14 @@ function qMerge(shows) { const out = {}; for (const t of Q_DIMS) out[t] = uniq(s
  * matched = objects found by positive content filters; hidden = positive terms whose objects are all hidden by
  * “Hide not relevant” (labels, for the explanation when nothing is left).
  * dom = the dominant column (Dominance on): the search is evaluated on the objects of that column (domAnchors,
- * qRestrictDom); null = off, the anchors of flowAnchors as before.
+ * qRestrictDom); null = off, the anchors of flowAnchors as before. stack = library entries being evaluated (loops).
  */
-function evalFocus(ast, baseRisks, dom) {
+function evalFocus(ast, baseRisks, dom, stack) {
   const anchors = dom ? domAnchors(baseRisks, dom) : flowAnchors(baseRisks);
   const hit = (a, shows) => ({ a, shows, show: shows.length === 1 ? shows[0] : qMerge(shows) });
   if (!ast) return { hits: anchors.map((a) => hit(a, dom ? qRestrictDom(a, [], dom) : [a.d])), matched: new Set(), hidden: [] };
   let core;
-  try { core = qCore(ast, []); } catch (e) { if (!e.qeval) throw e; return { hits: [], matched: new Set(), hidden: [], error: e.message }; }
+  try { core = qCore(ast, stack || []); } catch (e) { if (!e.qeval) throw e; return { hits: [], matched: new Set(), hidden: [], error: e.message }; }
   const dnf = qDnf(core, false), hits = [];
   for (const a of anchors) {
     const shows = [];
@@ -585,4 +598,24 @@ function evalFocus(ast, baseRisks, dom) {
   };
   walk(core, false);
   return { hits, matched, hidden: uniq(hidden) };
+}
+/** The risks the Connections view starts from: all of them, or without the not-relevant ones (“Hide not relevant”). */
+const connBase = (hideNR) => (hideNR ? M.risks.filter((r) => !r.notRelevant) : M.risks);
+/**
+ * A Connections filter (library kind 'conn'): the objects the Connections column of its type shows for its search,
+ * Dominance and “Hide not relevant” — computed now, from the workbook as it is now (nothing is stored but the
+ * definition). Exactly the column of the view: uniq of show[type] over the hits of evalFocus. Throws a qeval error
+ * when the search cannot be read or evaluated here (unknown ID, missing @entry, a loop of entries).
+ */
+function connSet(it, stack) {
+  stack = (stack || []).concat(it.name.toLowerCase());
+  let ast = null;
+  if (it.expr) {
+    const r = qParse(it.expr);
+    if (r.err) throw qErr('Connections filter @' + it.name + ': ' + r.err.msg);
+    ast = r.ast;
+  }
+  const res = evalFocus(ast, connBase(it.hideNR), it.dom || null, stack);
+  if (res.error) throw qErr(res.error);
+  return new Set(res.hits.flatMap((x) => x.show[it.type]));
 }

@@ -2,9 +2,11 @@
  * 07c-search.js — search UI of the Connections view: the compact logical search
  * box in the view header and its large editor below the “Focused on” bar (with
  * ID autocompletion), the “Focused on” bar (clickable AND / OR / NOT),
- * the library of content filters and saved searches, the click-by-click content
- * filter builder (object → generic card → attribute → condition) and the
- * download / load of the library as a JSON file. Logic: 05q-query.js.
+ * the library of content filters, saved searches and Connections filters, the
+ * click-by-click content filter builder (object → generic card → attribute →
+ * condition), the “Send to the Linker” dialog of a Connections column (a
+ * Connections filter: connDialog) and the download / load of the library as a
+ * JSON file. Logic: 05q-query.js.
  * `api` (from VIEWS.connections): setFocus(expr, {cols, refocus}), getFocus(), redraw(), controls(), baseRisks(), openSearch(),
  * dom() (the dominant column or null), evalFocus(ast) (the search evaluated as the view does, Dominance included).
  * The Linker columns reuse these pieces with their own `ui` and an `api` that adds: idp (prefix of the element
@@ -89,12 +91,12 @@ function flowSearchRow(ui, api) {
     if (!items.length) return closeSug();
     const k = range.k;
     const mark = (label) => { const i = k ? label.toLowerCase().indexOf(k) : -1; return i < 0 ? label : [label.slice(0, i), h('mark', label.slice(i, i + k.length)), label.slice(i + k.length)]; };
-    fill(sug, items.map((it, i) => h('button.qsug-i' + (i === sel ? '.on' : '') + (it.o ? '.t-' + it.o.type : it.ref ? '.ref' + (it.ref.kind === 'filter' ? '.t-' + it.ref.type : '') : '.kw'), {
+    fill(sug, items.map((it, i) => h('button.qsug-i' + (i === sel ? '.on' : '') + (it.o ? '.t-' + it.o.type : it.ref ? '.ref' + (it.ref.kind === 'filter' || it.ref.kind === 'conn' ? '.t-' + it.ref.type : '') : '.kw'), {
       type: 'button', role: 'option', tabindex: '-1', 'aria-selected': String(i === sel), data: { insert: it.insert },
       onmousedown: (e) => e.preventDefault(), onclick: () => accept(i),
-    }, it.o ? icon(TYPES[it.o.type].icon, 13) : it.ref ? icon(it.ref.kind === 'filter' ? 'filter' : 'bookmark', 13) : icon('logic', 13),
+    }, it.o ? icon(TYPES[it.o.type].icon, 13) : it.ref ? icon(libIcon(it.ref), 13) : icon('logic', 13),
       h('span.qsug-l', mark(it.label)), h('span.qsug-t', it.title ? truncate(it.title, 100) : ''),
-      h('span.qsug-k', it.o ? TYPES[it.o.type].label + (onlyNotRelevant(it.o) ? ' · not relevant' : it.o.risks && !it.o.risks.length ? ' · no risks' : '') : it.ref ? (it.ref.kind === 'filter' ? 'Content filter' : 'Saved search') : 'Operator'))));
+      h('span.qsug-k', it.o ? TYPES[it.o.type].label + (onlyNotRelevant(it.o) ? ' · not relevant' : it.o.risks && !it.o.risks.length ? ' · no risks' : '') : it.ref ? libKindLabel(it.ref) : 'Operator'))));
     sug.hidden = false; inp.setAttribute('aria-expanded', 'true');
     const on = sug.children[sel]; if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
   };
@@ -120,7 +122,7 @@ function flowSearchRow(ui, api) {
       for (const it of searchLib.items) {
         if (!usable(it)) continue;
         const n = it.name.toLowerCase(), sc = !k || n.startsWith(k) ? 0 : n.includes(k) ? 1 : -1;
-        if (sc >= 0) out.push({ sc, ref: it, insert: '@' + qWord(it.name), label: '@' + it.name, title: it.kind === 'filter' ? filterDesc(it) : it.expr });
+        if (sc >= 0) out.push({ sc, ref: it, insert: '@' + qWord(it.name), label: '@' + it.name, title: libDesc(it) });
       }
       if (!searchLib.items.length) out.push({ sc: 0, ref: { kind: 'filter' }, insert: '@', label: '@', title: 'The library is empty — create a content filter first (button “Content filter”)', none: true });
     } else {
@@ -200,10 +202,11 @@ function flowFocusBar(ui, api) {
   const refChip = (n) => {
     const it = libGet(n.name);
     if (!it) return h('span.chip.ref.bad', { tip: 'Not in the library any more' }, icon('warning', 13), h('span.chip-id', '@' + n.name));
-    const isF = it.kind === 'filter';
-    return h('button.chip.ref' + (isF ? '.t-' + it.type : '.saved'), { type: 'button', tip: (isF ? 'Content filter — ' + filterDesc(it) + '\n' + plural(filterSet(it).size, 'match', 'matches') + ' in this workbook' : 'Saved search — ' + it.expr) + '\nClick to edit',
-      onclick: (e) => { e.stopPropagation(); if (isF) filterDialog(it, api); else searchDialog(it, it.expr, api); } },
-    icon(isF ? 'filter' : 'bookmark', 13), h('span.chip-id', '@' + it.name), few && isF ? h('span.chip-label', truncate(filterDesc(it), 52)) : null);
+    const typed = it.kind === 'filter' || it.kind === 'conn', cnt = typed ? libCount(it) : null;
+    return h('button.chip.ref' + (typed ? '.t-' + it.type : '.saved') + (it.kind === 'conn' ? '.conn' : ''), { type: 'button',
+      tip: libKindLabel(it) + ' — ' + libDesc(it) + (typed ? '\n' + (typeof cnt === 'number' ? plural(cnt, 'match', 'matches') + ' in this workbook' + (it.kind === 'conn' ? ' (computed now)' : '') : cnt) : '') + '\nClick to edit',
+      onclick: (e) => { e.stopPropagation(); libEdit(it, api); } },
+    icon(libIcon(it), 13), h('span.chip-id', '@' + it.name), few && typed ? h('span.chip-label', truncate(libDesc(it), 52)) : null);
   };
   const atom = (n, path, notBtn) => h('span.focus-i' + (notBtn ? '.neg' : ''), notBtn,
     n.k === 'obj' ? chip(n.o, { label: few, max: 40 }) : refChip(n),
@@ -231,9 +234,10 @@ function flowFocusBar(ui, api) {
 function flowLibrary(ui, api) {
   const usable = api.usable || (() => true), pre = api.idp ? api.idp + '-' : '', hiddenN = searchLib.items.filter((x) => !usable(x)).length;
   const filters = searchLib.items.filter((x) => x.kind === 'filter' && usable(x)), searches = searchLib.items.filter((x) => x.kind === 'search' && usable(x));
+  const conns = searchLib.items.filter((x) => x.kind === 'conn' && usable(x));
   const adders = (it) => [['and', 'AND', 'Add to the search with AND (both must hold)'], ['or', 'OR', 'Add to the search with OR (either may hold)'], ['andnot', 'AND NOT', 'Exclude: add to the search with AND NOT']]
     .map(([op, label, tip]) => h('button.btn.sm.lib-op.op-' + op, { type: 'button', tip, data: { op }, onclick: () => api.setFocus(exprAdd(ui.focus, QX.ref(it.name), op), { cols: true }) }, label));
-  const tools = (it) => [h('button.icon-btn.sm', { type: 'button', tip: 'Edit', data: { act: 'edit' }, onclick: () => (it.kind === 'filter' ? filterDialog(it, api) : searchDialog(it, it.expr, api)) }, icon('edit', 13)),
+  const tools = (it) => [h('button.icon-btn.sm', { type: 'button', tip: 'Edit', data: { act: 'edit' }, onclick: () => libEdit(it, api) }, icon('edit', 13)),
     h('button.icon-btn.sm', { type: 'button', tip: 'Delete', data: { act: 'delete' }, onclick: () => libDelete(it, api) }, icon('trash', 13))];
   const fRow = (f) => {
     const n = filterSet(f).size, total = qPool(f.type).length;
@@ -243,6 +247,16 @@ function flowLibrary(ui, api) {
       h('span.lib-desc', { tip: filterDesc(f) }, filterDesc(f)),
       h('span.count', { tip: n + ' of ' + total + ' ' + TYPES[f.type].plural.toLowerCase() + ' match in this workbook' }, n),
       h('span.lib-act', adders(f), tools(f)));
+  };
+  /* a Connections filter: the objects one Connections column shows for a search, counted now (computed at every use) */
+  const cRow = (c) => {
+    const n = libCount(c), bad = typeof n === 'number' ? null : n;
+    return h('div.lib-row.conn.t-' + c.type, { data: { name: c.name } },
+      h('span.lib-ico', { tip: TYPES[c.type].plural + ' — Connections filter' }, icon(TYPES[c.type].icon, 14)),
+      h('button.lib-name', { type: 'button', tip: 'Add to the search (AND)', onclick: () => api.setFocus(exprAdd(ui.focus, QX.ref(c.name), 'and'), { cols: true }) }, '@' + c.name),
+      h('span.lib-desc', { tip: connDesc(c) }, connDesc(c)),
+      bad ? h('span.tag.bad', { tip: bad }, 'cannot be used here') : h('span.count', { tip: plural(n, TYPES[c.type].label.toLowerCase()) + ' now — computed again from the search every time it is used' }, n),
+      h('span.lib-act', adders(c), tools(c)));
   };
   const sRow = (s) => {
     const r = qParse(s.expr);
@@ -268,6 +282,8 @@ function flowLibrary(ui, api) {
         h('button.icon-btn.sm', { type: 'button', tip: 'Close', onclick: () => { ui.libOpen = false; api.controls(); } }, icon('close', 12)))),
     h('div.lib-sec', h('div.lib-sec-h', icon('filter', 12), 'Content filters', h('span.count', filters.length), h('button.btn.ghost.sm', { type: 'button', onclick: () => filterDialog(null, api) }, icon('plus', 12), 'New content filter')),
       filters.length ? h('div.lib-list', filters.map(fRow)) : h('div.lib-empty', 'No content filters yet. A content filter finds objects by what one of their attributes contains — pick the object, click the attribute in its card, type the word. Errors and warnings are attributes too.')),
+    h('div.lib-sec', { id: pre + 'lib-conn' }, h('div.lib-sec-h', icon('link', 12), 'Connections filters', h('span.count', conns.length)),
+      conns.length ? h('div.lib-list', conns.map(cRow)) : h('div.lib-empty', 'None yet. In Connections, the Linker icon in the header of a column sends what the column shows to a column of the Linker and keeps it here: a filter of that object type that stores the search (not the list), so it is computed again every time it is used.')),
     h('div.lib-sec', h('div.lib-sec-h', icon('bookmark', 12), 'Saved searches', h('span.count', searches.length), ui.focus ? h('button.btn.ghost.sm', { type: 'button', onclick: () => searchDialog(null, exprToText(ui.focus), api) }, icon('bookmark', 12), 'Save current search') : null),
       searches.length ? h('div.lib-list', searches.map(sRow)) : h('div.lib-empty', 'No saved searches yet. Build a search — by clicks, by typing or with filters — and press “Save search” in the focus bar. Saved searches can be used inside other searches as @name.')));
 }
@@ -281,7 +297,7 @@ function libPut(prev, item) {
   if (prev && searchLib.items.includes(prev)) {
     searchLib.items[searchLib.items.indexOf(prev)] = item;
     if (prev.name !== item.name) {
-      for (const s of searchLib.items) if (s.kind === 'search') s.expr = qRenameRef(s.expr, prev.name, item.name);
+      for (const s of searchLib.items) if (s.kind === 'search' || s.kind === 'conn') s.expr = qRenameRef(s.expr, prev.name, item.name);
       for (const f of searchFocuses()) f.set(exprRenameRef(f.get(), prev.name, item.name));
     }
   } else searchLib.items.push(item);
@@ -289,14 +305,23 @@ function libPut(prev, item) {
 }
 function libDelete(it, api) {
   const users = libUsers(it.name).filter((x) => x !== it);
-  if (users.length) { toast('@' + it.name + ' is used by ' + users.map((x) => '@' + x.name).join(', ') + '. Edit or delete ' + (users.length > 1 ? 'those searches' : 'that search') + ' first.', 'error'); return; }
-  confirmDialog('Delete @' + it.name + '?', it.kind === 'filter' ? filterDesc(it) : it.expr, 'Delete', () => {
+  if (users.length) { toast('@' + it.name + ' is used by ' + users.map((x) => '@' + x.name).join(', ') + '. Edit or delete ' + (users.length > 1 ? 'those entries' : 'that ' + libKind(users[0])) + ' first.', 'error'); return; }
+  confirmDialog('Delete @' + it.name + '?', libDesc(it), 'Delete', () => {
     searchLib.items = searchLib.items.filter((x) => x !== it); searchLib.dirty = true;
     let inFocus = false; // drop it from every search that is shown (Connections and the Linker columns)
     for (const f of searchFocuses()) { const cur = f.get(), f2 = exprDropRef(cur, it.name); if (exprToText(f2) !== exprToText(cur)) { f.set(f2); inFocus = true; } }
     api.redraw();
     toast('Deleted @' + it.name + (inFocus ? ' and removed it from the searches that used it.' : '.'));
   });
+}
+const libIcon = (it) => (it.kind === 'filter' ? 'filter' : it.kind === 'conn' ? 'link' : 'bookmark');
+const libKindLabel = (it) => { const k = libKind(it); return k[0].toUpperCase() + k.slice(1); };
+/** How many objects a content or Connections filter finds now, or the message why it cannot be used here. */
+function libCount(it) {
+  try { return (it.kind === 'conn' ? connSet(it) : filterSet(it)).size; } catch (e) { if (!e.qeval) throw e; return e.message; }
+}
+function libEdit(it, api) {
+  if (it.kind === 'filter') filterDialog(it, api); else if (it.kind === 'conn') connDialog(it, null, api, false); else searchDialog(it, it.expr, api);
 }
 function confirmDialog(title, text, okLabel, onOk) {
   const d = openDialog(title, h('div', h('p.text', text), h('div.dialog-actions',
@@ -330,6 +355,10 @@ function libItemFrom(x) {
     return { kind: 'filter', name, type: x.type, field: x.field, op: x.op, text: qOpNeedsWord(x.op) ? text : '', whole: qOpNeedsWord(x.op) && x.whole === true };
   }
   if (x.kind === 'search' && typeof x.expr === 'string' && x.expr.trim() && x.expr.length <= 4000) return { kind: 'search', name, expr: x.expr.trim() };
+  /* a Connections filter: a column type, a search ('' = none), Dominance (null or a column type), “Hide not relevant” */
+  if (x.kind === 'conn' && Q_DIMS.includes(x.type) && typeof x.expr === 'string' && x.expr.length <= 4000 && (x.dom == null || Q_DIMS.includes(x.dom)) && typeof x.hideNR === 'boolean') {
+    return { kind: 'conn', name, type: x.type, expr: x.expr.trim(), dom: x.dom || null, hideNR: x.hideNR };
+  }
   return null;
 }
 async function libLoad(file, api) {
@@ -391,7 +420,7 @@ function filterDialog(prev, api) {
   const check = () => {
     const nm = name.trim(), other = nm && libGet(nm);
     const err = !ready() ? '' : !nm ? 'Give the filter a name.' : !LIB_NAME.test(nm) ? 'Use letters, digits, spaces, “-”, “_” or “.”, starting with a letter or digit (at most 60 characters).'
-      : other && other !== prev ? 'There is already a ' + (other.kind === 'filter' ? 'content filter' : 'saved search') + ' called @' + other.name + '.' : '';
+      : other && other !== prev ? 'There is already a ' + libKind(other) + ' called @' + other.name + '.' : '';
     fill(nameErr, err);
     saveBtn.disabled = !ready() || !!err; if (saveAdd) saveAdd.disabled = saveBtn.disabled;
   };
@@ -480,7 +509,7 @@ function searchDialog(prev, text, api) {
   const check = () => {
     const nm = name.trim(), other = nm && libGet(nm), r = qParse(expr.value);
     let e = !nm ? 'Give the search a name.' : !LIB_NAME.test(nm) ? 'Use letters, digits, spaces, “-”, “_” or “.”, starting with a letter or digit (at most 60 characters).'
-      : other && other !== prev ? 'There is already a ' + (other.kind === 'filter' ? 'content filter' : 'saved search') + ' called @' + other.name + '.' : '';
+      : other && other !== prev ? 'There is already a ' + libKind(other) + ' called @' + other.name + '.' : '';
     ast = r.ast || null;
     if (!e && r.err) e = r.err.msg;
     if (!e && !ast) e = 'The search is empty.';
@@ -505,6 +534,85 @@ function searchDialog(prev, text, api) {
   setTimeout(() => nameInp.focus(), 0);
 }
 
+/* ---- Connections filters: send what a Connections column shows to the Linker; edit one ------------------------- */
+/** A free library name for a Connections filter: “<type>-of-<search>” (letters, digits, “-”), or “<type>-all”. */
+function connAutoName(st) {
+  const base = (st.type + '-' + (st.expr ? 'of-' + st.expr : 'all')).replace(/[^A-Za-z0-9_.]+/g, '-').replace(/-{2,}/g, '-').slice(0, 52).replace(/-+$/, '');
+  let n = base, i = 2;
+  while (libGet(n)) n = base + '-' + i++;
+  return n;
+}
+/**
+ * send = true: opened by the Linker icon of a Connections column. def = { type: the column, expr: the search as text
+ * ('' = none), dom: Dominance (null = off), hideNR } as the view shows them; the definition is shown, not edited, and
+ * the dialog sends it to the left or the right column of the Linker (lkSend) or only saves it. An entry of the library
+ * with the same definition is used again (renamed if the name is changed) instead of adding a copy.
+ * send = false: edits prev — name, column, search, Dominance, “Hide not relevant” — with the live count.
+ * Only the library (memory) and the view state change; nothing is written.
+ */
+function connDialog(prev, def, api, send) {
+  const st = prev ? { type: prev.type, expr: prev.expr, dom: prev.dom || null, hideNR: !!prev.hideNR } : { type: def.type, expr: def.expr || '', dom: def.dom || null, hideNR: !!def.hideNR };
+  const same = send ? searchLib.items.find((x) => x.kind === 'conn' && x.type === st.type && x.expr === st.expr && (x.dom || null) === st.dom && !!x.hideNR === st.hideNR) || null : null;
+  const base = prev || same; // the entry this dialog saves into (null = a new one)
+  let name = base ? base.name : connAutoName(st);
+  const nameInp = h('input', { type: 'text', id: 'cs-name', maxlength: '60', spellcheck: 'false', autocomplete: 'off', value: name, oninput: (e) => { name = e.target.value; check(); },
+    onkeydown: (e) => { if (e.key === 'Enter' && !send) { e.preventDefault(); save(null); } } });
+  const err = h('div.form-err', { id: 'cs-err' }), info = h('div.cs-info', { id: 'cs-info', 'aria-live': 'polite' });
+  const exprInp = send ? null : h('textarea', { id: 'cs-expr', rows: '2', spellcheck: 'false', placeholder: 'empty = no search: everything the column shows', oninput: () => check() }, st.expr);
+  const btns = send
+    ? ['L', 'R'].map((side) => h('button.btn.primary', { type: 'button', id: 'cs-send-' + side, tip: 'Save it and show it as the filter of the ' + LK_SIDE[side] + ' column of the Linker (its previous filter is replaced)', onclick: () => save(side) },
+      side === 'L' ? '← ' : null, icon('link', 13), LK_SIDE[side][0].toUpperCase() + LK_SIDE[side].slice(1) + ' column', side === 'R' ? ' →' : null))
+    : [];
+  const ok = h('button.btn' + (send ? '' : '.primary'), { type: 'button', id: 'cs-save', tip: send ? 'Only keep it in the library (use it later as @name)' : null, onclick: () => save(null) }, send ? 'Save only' : 'Save changes');
+  const typeOpts = FLOW_ORDER.map((t) => ({ value: t, label: TYPES[t].plural }));
+  const defEl = send
+    ? h('dl.cs-def', { id: 'cs-def' }, h('dt', 'Search'), h('dd', st.expr ? h('code.qx', st.expr) : h('span.muted', 'none — everything the column shows')),
+      h('dt', 'Dominance'), h('dd', st.dom ? 'on ' + TYPES[st.dom].plural.toLowerCase() : 'off'),
+      h('dt', 'Hide not relevant'), h('dd', st.hideNR ? 'on' : 'off — not-relevant risks included'))
+    : h('div.cs-edit',
+      h('div.cs-row', selectBox('Column', typeOpts, st.type, (v) => { st.type = v; check(); }, true), selectBox('Dominance', [{ value: '', label: 'Off' }].concat(typeOpts), st.dom || '', (v) => { st.dom = v || null; check(); }, true),
+        h('label.fb-whole', h('input', { type: 'checkbox', id: 'cs-nr', checked: st.hideNR, onchange: (e) => { st.hideNR = e.target.checked; check(); } }), 'Hide not relevant')),
+      h('label.fieldbox.sd-expr', h('span', 'Search (as written in Connections)'), exprInp));
+  const check = () => {
+    const nm = name.trim(), other = nm && libGet(nm);
+    const e = !nm ? 'Give the filter a name.' : !LIB_NAME.test(nm) ? 'Use letters, digits, spaces, “-”, “_” or “.”, starting with a letter or digit (at most 60 characters).'
+      : other && other !== base ? 'There is already a ' + libKind(other) + ' called @' + other.name + '.' : '';
+    let bad = null, set = null;
+    if (!send) { const r = qParse(exprInp.value); if (r.err) bad = r.err.msg; else st.expr = r.ast ? exprToText(r.ast) : ''; }
+    if (!bad) { try { set = connSet({ kind: 'conn', name: nm || (base ? base.name : st.type), ...st }); } catch (x) { if (!x.qeval) throw x; bad = x.message; } }
+    const T = TYPES[st.type], list = set ? [...set].sort((a, b) => natCmp(objLabel(a), objLabel(b))) : [];
+    fill(info, bad ? h('div.qstatus.err', icon('warning', 12), h('span.qmsg', bad))
+      : [h('div.fb-count', h('b', { id: 'cs-count' }, String(list.length)), ' ' + (list.length === 1 ? T.label : T.plural).toLowerCase() + (send ? ' shown in this column of Connections' : ' now')),
+        list.length ? h('ul.fb-list', list.slice(0, 8).map((o) => h('li', h('span.fb-id.t-' + o.type, icon(T.icon, 12), objLabel(o)), h('span.fb-snip', truncate(objTitle(o) || '', 110)))),
+          list.length > 8 ? h('li.muted', '… and ' + (list.length - 8) + ' more') : null) : h('div.muted.small', 'The column shows nothing now — the filter can still be saved.')]);
+    fill(err, e);
+    for (const b of btns.concat(ok)) b.disabled = !!(e || bad);
+    if (!send && exprInp) exprInp.setAttribute('aria-invalid', String(!!bad));
+  };
+  const save = (side) => {
+    check();
+    if (ok.disabled) return;
+    const item = { kind: 'conn', name: name.trim(), type: st.type, expr: st.expr, dom: st.dom, hideNR: st.hideNR };
+    const known = same && same.name === item.name;
+    if (!known) libPut(base, item);
+    d.close();
+    if (side) { lkSend(side, known ? same : item); return; }
+    api.redraw();
+    toast('Connections filter @' + item.name + (known ? ' is already in the library' : ' saved') + ': ' + connDesc(item) + '. Use it in a Linker column or in a search as @' + qWord(item.name) + '.');
+  };
+  const T0 = TYPES[st.type];
+  const d = openDialog(send ? 'Send ' + T0.plural.toLowerCase() + ' to the Linker' : 'Edit Connections filter @' + prev.name, h('div.cs',
+    send ? h('p.cs-lead', h('span.obj-ico.t-' + st.type, icon(T0.icon, 16)), h('span', 'The ' + T0.plural.toLowerCase() + ' this column of Connections shows go to a column of the Linker as its filter.')) : null,
+    defEl, info,
+    h('p.muted.small', 'Kept in the library as a Connections filter of ' + T0.plural.toLowerCase() + '. It stores the search, not the list: it is computed again every time it is used, so it follows the workbook when it is read again. Use it in a Linker column or in any search as @name.'),
+    h('label.fieldbox', h('span', 'Name — written @name'), nameInp),
+    same && send ? h('p.note', { id: 'cs-same' }, icon('info', 12), 'The library already has this filter as @' + same.name + ': it is used again (a new name renames it).') : null,
+    err,
+    h('div.dialog-actions', h('button.btn', { type: 'button', onclick: () => d.close() }, 'Cancel'), ok, btns)));
+  check();
+  setTimeout(() => (send ? btns[0] : nameInp).focus(), 0);
+}
+
 /* ---- help ---------------------------------------------------------------------------------------------------- */
 function searchHelpExamples() {
   const out = [], th = M.threats.filter((t) => t.risks.some((r) => !r.notRelevant)).sort((a, b) => b.risks.length - a.risks.length);
@@ -525,7 +633,7 @@ function searchHelp(api) {
       row('T.BSI.15   RMI-008   "Edge Gateway"', 'An object: its ID, or the name of a component (quotes when the name has spaces). Suggestions appear while you type: ↑ ↓ and Enter or Tab pick one.'),
       row('A AND B', 'Paths linked to both (also written &).'), row('A OR B', 'Paths linked to at least one (also written |).'), row('NOT A', 'Paths not linked to A (also written !).'),
       row('( … )', 'Grouping. Without brackets AND binds before OR: A OR B AND C = A OR (B AND C).'),
-      row('@name', 'A content filter or a saved search of the library (@"name with spaces"). Filters and searches can be combined like objects.'),
+      row('@name', 'A content filter, a saved search or a Connections filter of the library (@"name with spaces"). Filters and searches can be combined like objects.'),
       row('group:X', 'Type prefix (component, assumption, threat, risk, rmi, group) — only needed when two object types use the same ID.'))),
     h('h3', 'Examples from this workbook'),
     h('div.qex', searchHelpExamples().map((x) => h('div.qex-i', h('code.qx', x.text), h('span.muted.small', x.note),
@@ -534,5 +642,6 @@ function searchHelp(api) {
     h('ul', h('li', 'Click an object in a column: it is added with AND. Ctrl+click several and release Ctrl: they are added together (same type = OR).'),
       h('li', 'In the “Focused on” bar click an “and” or “or” to switch it; ¬ next to an object negates it (a red “not” appears — click it to undo); × removes it. Brackets show how the search is grouped.'),
       h('li', '“Content filter” builds a filter by clicks: object → attribute in its card → contains / does not contain / is empty / is not empty. “Filters & saved searches” adds one to the search with AND, OR or AND NOT.'),
-      h('li', '“Save search” keeps the current search in the library; download the library to keep it after the tab is closed.'))), true);
+      h('li', '“Save search” keeps the current search in the library; download the library to keep it after the tab is closed.'),
+      h('li', 'The Linker icon in the header of a column sends what the column shows to the left or the right column of the Linker. It is kept in the library as a Connections filter: it stores the search, so it is computed again every time it is used.'))), true);
 }

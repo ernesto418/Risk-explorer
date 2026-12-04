@@ -579,3 +579,15 @@ code.lk-idx-name { font-size: 11.5px; overflow-wrap: anywhere; }
 /* ---------- Settings page (07t-settings.js) ---------- */
 .set-title { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-top: 6px; } .set-title .ico { color: var(--accent); }
 .set-view .ws-body > .note { display: flex; flex-wrap: nowrap; gap: 6px; align-items: flex-start; } .set-view .ws-body > .note .ico { flex: none; margin-top: 3px; }
+/* ---------- Connections → Linker: the Linker icon of a column and the Connections filters (07c-search.js) ---------- */
+.flow-col-h .flow-lk { margin-left: auto; } .flow-col-h .dom-mark ~ .flow-lk { margin-left: 2px; }
+.flow-col-h .flow-lk .ico { color: var(--muted); } .flow-col-h .flow-lk:hover:not(:disabled) .ico { color: var(--accent); }
+.flow-col-h .flow-lk:disabled { opacity: .35; cursor: default; } .flow-col-h .flow-lk:disabled:hover { background: none; }
+.chip.ref.conn { border-style: dotted; }
+.cs { display: flex; flex-direction: column; gap: 12px; } .cs-lead { display: flex; align-items: center; gap: 10px; font-size: 13.5px; } .cs-lead .obj-ico { flex: none; }
+.cs-def { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 14px; font-size: 13px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.cs-def dt { color: var(--muted); } .cs-def dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cs-info { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 48px; }
+.cs-edit { display: flex; flex-direction: column; gap: 10px; } .cs-row { display: flex; align-items: flex-end; gap: 10px 14px; flex-wrap: wrap; }
+/* a long chip label in the focus bar is cut with “…” instead of running under the tools (narrow Linker panels) */
+.focus-i { min-width: 0; max-width: 100%; } .focus-i > .chip { min-width: 0; } .focus-i .chip-label { min-width: 0; }
